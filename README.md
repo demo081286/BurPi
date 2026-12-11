@@ -38,7 +38,7 @@ CraftBeerPi showed that people want this. BurPi aims to make it feel like a fini
 ## Try it in 30 seconds (no hardware)
 
 ```bash
-git clone https://github.com/<you>/burpi && cd burpi
+git clone https://github.com/demo081286/burpi && cd burpi
 python3 -m burpi --sim --speed 30
 ```
 
