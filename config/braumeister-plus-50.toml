@@ -13,6 +13,14 @@ host = "0.0.0.0"
 port = 8080
 data_dir = "data"
 
+[security]
+# BurPi only answers devices on the local network (touch screen, phones, PCs).
+# Add a VPN range here if you want access through it, e.g. ["100.64.0.0/10"] for Tailscale.
+allowed_networks = []
+# Names other than IP addresses, localhost, the Pi's hostname and *.local / *.lan
+# that you use in the browser, e.g. ["brygg.hjemme"].
+allowed_hosts = []
+
 [simulator]
 ambient_c = 18.0
 start_c = 14.0           # cold tap water

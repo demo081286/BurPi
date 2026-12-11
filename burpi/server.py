@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
+from .access import AccessPolicy
 from .app import Brewery, CommandError
 
 log = logging.getLogger(__name__)
@@ -22,6 +23,7 @@ MAX_BODY = 2 * 1024 * 1024
 class Handler(BaseHTTPRequestHandler):
     server_version = "BurPi"
     brewery: Brewery  # set on the subclass in make_server()
+    access: AccessPolicy
 
     def log_message(self, fmt, *args):  # quieter than the default
         log.debug("%s - %s", self.address_string(), fmt % args)
@@ -62,6 +64,10 @@ class Handler(BaseHTTPRequestHandler):
         return [unquote(p) for p in path.strip("/").split("/") if p]
 
     def _dispatch(self, method: str) -> None:
+        denied = self.access.check(method, self.client_address[0], self.headers)
+        if denied:
+            log.warning("Refused %s %s from %s: %s", method, self.path, self.client_address[0], denied)
+            return self._error(HTTPStatus.FORBIDDEN, denied)
         parts = self._parts()
         try:
             if parts[:1] == ["api"]:
@@ -209,5 +215,6 @@ class BurPiServer(ThreadingHTTPServer):
 
 
 def make_server(brewery: Brewery, host: str = "0.0.0.0", port: int = 8080) -> BurPiServer:
-    handler = type("BoundHandler", (Handler,), {"brewery": brewery})
+    access = AccessPolicy(brewery.config.get("security"))
+    handler = type("BoundHandler", (Handler,), {"brewery": brewery, "access": access})
     return BurPiServer((host, port), handler)

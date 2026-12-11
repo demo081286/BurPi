@@ -101,6 +101,11 @@ Every step can set `pumps: true/false`. See [`recipes/`](recipes/) for examples.
 
 ## API
 
+BurPi only answers devices on the local network, and refuses host names it doesn't know (to stop
+DNS rebinding). Commands (`POST`/`DELETE`) must send the header `X-BurPi: 1`, so a web page on
+another site can't make your browser switch on the heaters. Add VPN ranges or extra host names
+under `[security]` in the profile.
+
 Everything the UI does goes through a small JSON API, so other tools can use it too:
 
 | | |
