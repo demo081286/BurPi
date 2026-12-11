@@ -61,12 +61,13 @@ CraftBeerPi showed that people want this. BurPi aims to make it feel like a fini
 | ✅ | PID with ramp band (full power until close, then gentle hold, ~0.3 °C overshoot in simulation) |
 | ✅ | Time-proportional SSR control, multiple elements per kettle |
 | ✅ | Pump pauses during rests (like the original Braumeister controller) |
-| ✅ | BeerXML import (Brewfather, BeerSmith, Brewer's Friend, …) and an on-screen recipe editor |
+| ✅ | [Brewfather](docs/brewfather.md): recipes, batches, measurements, batch status, inventory and live temperature |
+| ✅ | BeerXML import (BeerSmith, Brewer's Friend, …) and an on-screen recipe editor |
 | ✅ | Live UI over Server-Sent Events, Norwegian and English |
 | ✅ | Session recovery after restart, CSV logs of every brew |
 | ✅ | API limited to the local network, one-tap updates from GitHub Releases with automatic rollback |
 | ✅ | Drivers: MAX31865 (PT100/PT1000), DS18B20, GPIO relays/SSRs, simulator |
-| 🔜 | PID autotune, fermentation control, multi-vessel (HERMS/RIMS), notifications to phone, Brewfather sync |
+| 🔜 | PID autotune, fermentation control, multi-vessel (HERMS/RIMS), notifications to phone |
 
 ## Try it in 30 seconds (no hardware)
 
@@ -155,11 +156,12 @@ Everything the UI does goes through a small JSON API, so other tools can use it 
 | `POST /api/faults/ack` | acknowledge safety faults |
 | `GET/POST/DELETE /api/recipes[/<id>]` | list, read, save, delete |
 | `POST /api/recipes/import` | BeerXML in the request body |
+| `/api/brewfather/...` | Brewfather sync, see [docs/brewfather.md](docs/brewfather.md#api) |
 
 ## Development
 
 ```bash
-python3 -m pytest          # control, safety, sessions, BeerXML, HTTP API
+python3 -m pytest          # control, safety, sessions, BeerXML, Brewfather, HTTP API
 python3 -m burpi --sim --speed 60 -v
 ```
 

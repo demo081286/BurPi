@@ -269,3 +269,5 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 36px;
 .pill.bf { background: rgba(245, 165, 36, .16); color: #ffd794; }
 .bf-done { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 10px; text-align: left; }
 .bf-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+#done-panel:has(.bf-done:not([hidden])) { justify-content: flex-start; overflow-y: auto; }
+#done-panel:has(.bf-done:not([hidden])) .done-icon { display: none; }
