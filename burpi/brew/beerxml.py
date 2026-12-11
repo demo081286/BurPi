@@ -22,9 +22,9 @@ TEXT = {
     "en": {
         "heat_mashin": "Heat to mash-in",
         "mashin": "Mash in",
-        "mashin_msg": "Insert the malt pipe and stir in the grain. Press Done when everything is in place.",
-        "lift": "Lift the malt pipe",
-        "lift_msg": "Lift the malt pipe and let it drain. Sparge if you like. Press Done to start the boil.",
+        "mashin_msg": "Insert the grain basket and stir in the grain. Press Done when everything is in place.",
+        "lift": "Lift the grain basket",
+        "lift_msg": "Lift the grain basket and let it drain. Sparge if you like. Press Done to start the boil.",
         "boil": "Boil",
         "cool": "Cooling",
         "flameout": "Flameout",
@@ -54,7 +54,7 @@ def _amount(kg: float | None) -> str:
     return f"{g:.0f} g" if g >= 10 else f"{g:.1f} g"
 
 
-def parse_beerxml(xml_text: str, lang: str = "nb", boil_power: float = 85, cool_to: float = 20) -> list[dict]:
+def parse_beerxml(xml_text: str, lang: str = "en", boil_power: float = 85, cool_to: float = 20) -> list[dict]:
     txt = TEXT.get(lang, TEXT["en"])
     try:
         root = ET.fromstring(xml_text.strip().encode("utf-8"))

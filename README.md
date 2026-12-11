@@ -1,13 +1,45 @@
 # BurPi 🍺
 
-**A friendly, open source brewery controller for the Raspberry Pi.**
-Retrofit any electric brewing machine (Braumeister, BIAB kettles, home-built rigs) with a
-Raspberry Pi and a touch screen, and get a modern brew-day experience: big readable numbers,
-one clear next action, hop alerts you can't miss, and safety checks running in the background.
+**Give your electric all-in-one brewer a better brain.**
+
+Most budget all-in-one brewers (the many 30–70 L "brew in a basket" machines sold under dozens of
+brand names) are good kettles with a basic controller. BurPi replaces that controller. Unplug the
+stock control board, wire the **heating element**, the **pump** and a **temperature sensor** to a
+Raspberry Pi through a couple of solid-state relays, and brew from a touch screen on the machine
+or from any phone, tablet or PC on your home network.
 
 *BurPi = burp + Raspberry Pi.*
 
 ![Brew day on a 1280×800 touch screen](docs/img/brew-day.png)
+
+## How it works
+
+```
+  Stock brewer                    BurPi box                       You
+  ─────────────                   ─────────                       ───
+  heating element(s) ◄── 230 V ── SSR   ◄─┐
+  pump               ◄── 230 V ── relay ◄─┼─ Raspberry Pi ◄─────► touch screen
+  temperature sensor ─────────────────────┘   + BurPi    ◄─────► phone / tablet / PC
+  thermal cut-out (stays in series with the elements)
+```
+
+1. **Pick parts** from the [recommended hardware list](docs/hardware.md#recommended-parts):
+   a Raspberry Pi, a touch screen, SSRs, a relay and a temperature probe.
+2. **Rewire the brewer** with the [retrofit guide](docs/retrofit.md): the stock controller comes out,
+   the element, pump and sensor go to the BurPi box, the machine's own thermal cut-out stays.
+3. **Install BurPi** on the Pi with one command, choose the machine profile closest to yours, and
+   brew. Updates come from the Settings screen.
+
+## Supported machines
+
+| Machine | Profile | Notes |
+|---|---|---|
+| Generic all-in-one, 1 element + pump | [`generic-biab.toml`](config/generic-biab.toml) | The simplest retrofit: one SSR, one relay, one DS18B20 |
+| Generic all-in-one, main + boost element + pump | [`generic-all-in-one.toml`](config/generic-all-in-one.toml) | Many budget brewers split the power over two elements |
+| Speidel Braumeister PLUS 50 L | [`braumeister-plus-50.toml`](config/braumeister-plus-50.toml) | 2 elements, 2 pumps, PT1000 |
+
+Have a different machine? Copy the closest profile, or open an issue with photos of the stock
+controller's wiring and the rating plate, and we'll add it.
 
 ## Why another one?
 
@@ -39,7 +71,7 @@ CraftBeerPi showed that people want this. BurPi aims to make it feel like a fini
 ## Try it in 30 seconds (no hardware)
 
 ```bash
-git clone https://github.com/demo081286/burpi && cd burpi
+git clone https://github.com/demo081286/BurPi && cd BurPi
 python3 -m burpi --sim --speed 30
 ```
 
@@ -49,14 +81,14 @@ Requires Python 3.11+.
 ## Install on a Raspberry Pi
 
 ```bash
-sudo ./deploy/install.sh config/braumeister-plus-50.toml
+sudo ./deploy/install.sh config/generic-all-in-one.toml
 ```
 
 Then see [docs/install.md](docs/install.md) for kiosk mode (full-screen Chromium on the touch display)
-and [docs/hardware.md](docs/hardware.md) for wiring.
+and [docs/retrofit.md](docs/retrofit.md) for wiring.
 
-> ⚠️ **Mains electricity kills.** A 50 L brewery draws 3+ kW at 230 V. Have the power side
-> built or checked by a qualified electrician, always use an RCD (jordfeilbryter), and keep a
+> ⚠️ **Mains electricity kills.** An all-in-one brewer draws 2–3 kW at 230 V. Have the power side
+> built or checked by a qualified electrician, always use an RCD (residual current device), and keep a
 > hardware thermal cut-out in series with the elements. BurPi's software checks are a second
 > line of defence, not the first.
 
@@ -64,8 +96,9 @@ and [docs/hardware.md](docs/hardware.md) for wiring.
 
 Everything about your hardware lives in one TOML file in `config/`:
 
-- [`braumeister-plus-50.toml`](config/braumeister-plus-50.toml) — Speidel Braumeister PLUS 50 L (2 elements, 2 pumps, PT1000)
 - [`generic-biab.toml`](config/generic-biab.toml) — one element, one pump, one DS18B20
+- [`generic-all-in-one.toml`](config/generic-all-in-one.toml) — main + boost element, one pump, one DS18B20
+- [`braumeister-plus-50.toml`](config/braumeister-plus-50.toml) — Speidel Braumeister PLUS 50 L (2 elements, 2 pumps, PT1000)
 
 A profile lists `sensors`, `actors` (heaters, pumps, other switches) and `kettles` that tie them
 together, plus PID values and safety limits. Copy the closest one and edit it.
@@ -134,4 +167,5 @@ The UI is plain HTML/CSS/JS modules in `web/` — edit and reload, no build step
 
 ## License
 
-MIT. Contributions welcome: drivers for more machines, translations, and brew-day ideas.
+MIT. Contributions welcome: profiles and drivers for more machines, translations, and brew-day ideas.
+See [CONTRIBUTING.md](CONTRIBUTING.md).

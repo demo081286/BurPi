@@ -1,47 +1,47 @@
 {
-  "id": "norsk-pale-ale",
-  "name": "Norsk Pale Ale",
+  "id": "simple-pale-ale",
+  "name": "Simple Pale Ale",
   "style": "American Pale Ale",
   "batch_l": 50,
-  "notes": "Enkel infusjon.",
+  "notes": "Single infusion mash.",
   "steps": [
     {
       "type": "heat",
-      "name": "Oppvarming til innmesking",
+      "name": "Heat to mash-in",
       "target": 64,
       "pumps": true
     },
     {
       "type": "action",
-      "name": "Innmesking",
-      "message": "Sett i maltrøret og rør inn malten.",
+      "name": "Mash in",
+      "message": "Insert the grain basket and stir in the grain.",
       "target": 64,
       "pumps": false
     },
     {
       "type": "rest",
-      "name": "Mesking",
+      "name": "Mash",
       "target": 66,
       "minutes": 60,
       "pumps": true
     },
     {
       "type": "rest",
-      "name": "Utmesking",
+      "name": "Mash out",
       "target": 78,
       "minutes": 10,
       "pumps": true
     },
     {
       "type": "action",
-      "name": "Løft maltrøret",
-      "message": "Løft maltrøret og la det renne av.",
+      "name": "Lift the grain basket",
+      "message": "Lift the grain basket and let it drain.",
       "target": 78,
       "pumps": false
     },
     {
       "type": "boil",
-      "name": "Kok",
+      "name": "Boil",
       "minutes": 60,
       "power": 85,
       "pumps": false,
@@ -65,7 +65,7 @@
     },
     {
       "type": "cool",
-      "name": "Kjøling",
+      "name": "Cooling",
       "target": 20,
       "pumps": false
     }

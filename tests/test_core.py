@@ -55,14 +55,14 @@ def test_pid_heats_and_holds(brewery):
 
 
 def test_full_brew_day(brewery):
-    brewery.start_session("norsk-pale-ale")
+    brewery.start_session("simple-pale-ale")
     events = lambda: [e["type"] for e in brewery.events]
     run(brewery, 90 * 60)
     s = brewery.session
     assert s.step["type"] == "action" and "action_required" in events()
     brewery.session_command("confirm")
     run(brewery, 3 * 3600)
-    assert s.step["name"] == "Løft maltrøret"
+    assert s.step["name"] == "Lift the grain basket"
     brewery.session_command("confirm")
     run(brewery, 3 * 3600)
     hops = [e for e in brewery.events if e["type"] == "hop_addition"]
@@ -171,9 +171,9 @@ def test_http_api(brewery):
     try:
         assert call("/api/state")[1]["kettles"][0]["id"] == "main"
         assert len(call("/api/recipes")[1]) == 3
-        st, snap = call("/api/session/start", {"recipe_id": "rask-test"})
+        st, snap = call("/api/session/start", {"recipe_id": "water-test"})
         assert st == 200 and snap["session"]["state"] == "running"
-        st, err = call("/api/session/start", {"recipe_id": "rask-test"})
+        st, err = call("/api/session/start", {"recipe_id": "water-test"})
         assert st == 400 and "already" in err["error"]
         st, snap = call("/api/stop", {})
         assert snap["session"]["state"] == "stopped"
@@ -199,14 +199,14 @@ def test_unknown_commands(brewery):
 
 
 def test_access_policy():
-    a = AccessPolicy({"allowed_networks": ["100.64.0.0/10"], "allowed_hosts": ["brygg.hjemme"]})
+    a = AccessPolicy({"allowed_networks": ["100.64.0.0/10"], "allowed_hosts": ["brewery.home"]})
     for ip in ("127.0.0.1", "192.168.1.20", "10.0.0.5", "172.20.1.1", "fe80::1", "fd12::3",
                "::ffff:192.168.1.20", "100.101.102.103"):
         assert a.client_allowed(ip), ip
     for ip in ("8.8.8.8", "2a00:1450::1", "0.0.0.0", "garbage"):
         assert not a.client_allowed(ip), ip
     for host in ("192.168.1.50:8080", "[fe80::1]:8080", "localhost:8080", "burpi.local:8080",
-                 "brygg.hjemme", "pi.home.arpa", None):
+                 "brewery.home", "pi.home.arpa", None):
         assert a.host_allowed(host), host
     for host in ("evil.example.com", "burpi.local.evil.com:8080"):
         assert not a.host_allowed(host), host

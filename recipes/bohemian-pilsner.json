@@ -3,59 +3,59 @@
   "name": "Bohemian Pilsner",
   "style": "Czech Premium Pale Lager",
   "batch_l": 50,
-  "notes": "Klassisk trinnmesking for Braumeister.",
+  "notes": "Classic step mash.",
   "steps": [
     {
       "type": "heat",
-      "name": "Oppvarming til innmesking",
+      "name": "Heat to mash-in",
       "target": 38,
       "pumps": true
     },
     {
       "type": "action",
-      "name": "Innmesking",
-      "message": "Sett i maltrøret og rør inn malten. Trykk Ferdig når alt er på plass.",
+      "name": "Mash in",
+      "message": "Insert the grain basket and stir in the grain. Press Done when everything is in place.",
       "target": 38,
       "pumps": false
     },
     {
       "type": "rest",
-      "name": "Proteinrast",
+      "name": "Protein rest",
       "target": 52,
       "minutes": 10,
       "pumps": true
     },
     {
       "type": "rest",
-      "name": "Maltoserast",
+      "name": "Beta amylase rest",
       "target": 63,
       "minutes": 40,
       "pumps": true
     },
     {
       "type": "rest",
-      "name": "Dekstrinrast",
+      "name": "Alpha amylase rest",
       "target": 72,
       "minutes": 25,
       "pumps": true
     },
     {
       "type": "rest",
-      "name": "Utmesking",
+      "name": "Mash out",
       "target": 78,
       "minutes": 10,
       "pumps": true
     },
     {
       "type": "action",
-      "name": "Løft maltrøret",
-      "message": "Løft maltrøret og la det renne av. Skyll om ønskelig. Trykk Ferdig for å starte koken.",
+      "name": "Lift the grain basket",
+      "message": "Lift the grain basket and let it drain. Sparge if you like. Press Done to start the boil.",
       "target": 78,
       "pumps": false
     },
     {
       "type": "boil",
-      "name": "Kok",
+      "name": "Boil",
       "minutes": 90,
       "power": 85,
       "pumps": false,
@@ -84,7 +84,7 @@
     },
     {
       "type": "cool",
-      "name": "Kjøling",
+      "name": "Cooling",
       "target": 10,
       "pumps": false
     }

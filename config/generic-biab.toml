@@ -13,7 +13,7 @@ data_dir = "data"
 # Add a VPN range here if you want access through it, e.g. ["100.64.0.0/10"] for Tailscale.
 allowed_networks = []
 # Names other than IP addresses, localhost, the Pi's hostname and *.local / *.lan
-# that you use in the browser, e.g. ["brygg.hjemme"].
+# that you use in the browser, e.g. ["brewery.home"].
 allowed_hosts = []
 
 [update]

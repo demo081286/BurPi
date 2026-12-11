@@ -2,9 +2,34 @@
 
 > ⚠️ **Read this first.** The power side of a brewery is 230 V at up to 16 A. Mistakes can kill
 > or start a fire. Have it built or checked by a qualified electrician (in Norway: an *autorisert
-> elektroinstallatør*). Always run the brewery on a circuit with an RCD (jordfeilbryter), and keep
+> elektroinstallatør*). Always run the brewery on a circuit with an RCD (residual current device), and keep
 > a hardware over-temperature cut-out wired in series with the elements so the elements switch off
 > even if the Pi, the software or an SSR fails.
+
+## Recommended parts
+
+This is the kit for a typical all-in-one brewer with one or two elements and one pump. The
+[retrofit guide](retrofit.md) shows how it goes together. Links to tested parts will be added
+here as people build and report back; until then the right-hand column says what to look for.
+
+| Part | Qty | What to look for | Tested link |
+|---|---|---|---|
+| Raspberry Pi 4 (2 GB+) or Pi 5 | 1 | Pi 3B+ also works; the UI is light | – |
+| Official Pi power supply | 1 | 5 V 3 A (Pi 4) or 5 V 5 A (Pi 5). Separate from the 230 V switching | – |
+| microSD card | 1 | 16 GB+, A1/A2 rated | – |
+| Touch display | 1 | Official 7" DSI display (800×480 or Touch Display 2), or any HDMI touch screen | – |
+| Solid-state relay (SSR) | 1 per element | Zero-cross, 3–32 V DC input, 24–380 V AC output, rated at least 2× the element current (25 A for ≤ 2.5 kW, 40 A above). Buy from a known brand or distributor: unbranded SSRs are often fake and under-rated | – |
+| Heat sink for each SSR | 1 per SSR | Sized for the SSR, with thermal paste | – |
+| Pump switch | 1 | 230 V pump: small SSR or active-high relay module. 12 V pump: logic-level MOSFET module | – |
+| Temperature probe | 1 | Stainless waterproof DS18B20 (simplest), or PT100/PT1000 with a MAX31865 board | – |
+| Thermowell | 1 | Stainless, fits the probe and a free fitting in the kettle (often 1/2" BSP) | – |
+| 4.7 kΩ resistor | 1 | Pull-up for the DS18B20 data line | – |
+| Enclosure | 1 | DIN-rail box with room for the SSRs and heat sinks, cable glands for every cable | – |
+| RCD (residual current device), 30 mA | 1 | In the house installation or in the box | – |
+| Fuse or MCB | 1 | Sized for the brewer's total current | – |
+
+Keep the brewer's own thermal cut-out wired in series with the elements. If it has none, fit one
+(a bimetal cut-out around 120–130 °C on the element housing) before using the brewer with BurPi.
 
 ## Speidel Braumeister PLUS 50 L retrofit
 
@@ -52,7 +77,8 @@ the cable resistance; compare with a trusted thermometer in water and set `offse
 ## Other machines
 
 Anything with a temperature sensor, heating elements and optional pumps can be driven by BurPi.
-Start from `config/generic-biab.toml`:
+For budget all-in-one brewers, follow the [retrofit guide](retrofit.md) and start from
+`config/generic-all-in-one.toml` or `config/generic-biab.toml`:
 
 - **DS18B20 probes** are cheap and easy (1-wire on GPIO4 with a 4.7 kΩ pull-up). Find the address
   with `ls /sys/bus/w1/devices` and put it in `address`.

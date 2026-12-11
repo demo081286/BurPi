@@ -5,7 +5,7 @@ Any fault locks the kettle's heaters off until the brewer acknowledges it
 them in the brewer's language.
 
 Software is not a substitute for proper electrical safety: always use an RCD
-(jordfeilbryter), correctly rated SSRs with heat sinks, and a thermal cut-out
+(residual current device), correctly rated SSRs with heat sinks, and a thermal cut-out
 in series with the elements. See docs/hardware.md.
 """
 

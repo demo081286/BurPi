@@ -8,7 +8,7 @@
 
 [burpi]
 name = "Braumeister PLUS 50 L"
-language = "nb"          # nb | en  (can be changed in the UI)
+language = "en"          # en | nb  (can be changed in the UI)
 host = "0.0.0.0"
 port = 8080
 data_dir = "data"
@@ -18,7 +18,7 @@ data_dir = "data"
 # Add a VPN range here if you want access through it, e.g. ["100.64.0.0/10"] for Tailscale.
 allowed_networks = []
 # Names other than IP addresses, localhost, the Pi's hostname and *.local / *.lan
-# that you use in the browser, e.g. ["brygg.hjemme"].
+# that you use in the browser, e.g. ["brewery.home"].
 allowed_hosts = []
 
 [update]
@@ -43,7 +43,7 @@ no_rise_power_pct = 80
 
 [[sensors]]
 id = "kettle_temp"
-name = "Kjele"
+name = "Kettle"
 driver = "max31865"      # PT1000 via MAX31865 breakout on SPI0 CE0
 spi_bus = 0
 spi_device = 0
@@ -75,14 +75,14 @@ window_s = 2.0
 
 [[actors]]
 id = "pump_1"
-name = "Pumpe 1"
+name = "Pump 1"
 kind = "pump"
 driver = "gpio"          # relay module or small SSR
 pin = 22
 
 [[actors]]
 id = "pump_2"
-name = "Pumpe 2"
+name = "Pump 2"
 kind = "pump"
 driver = "gpio"
 pin = 23

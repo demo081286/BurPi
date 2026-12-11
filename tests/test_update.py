@@ -101,7 +101,7 @@ def test_brewery_refuses_update_while_brewing(tmp_path, updater):
     b = Brewery(load_config(PROFILE), simulate=True, data_dir=tmp_path)
     try:
         b.updater = updater
-        b.start_session("rask-test")
+        b.start_session("water-test")
         with pytest.raises(CommandError, match="brew"):
             b.request_update("v0.2.1")
         b.session_command("stop")

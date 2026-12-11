@@ -14,7 +14,7 @@ const el = (tag, attrs = {}, ...children) => {
   return e;
 };
 
-let lang = localStorage.getItem("burpi.lang") || "nb";
+let lang = localStorage.getItem("burpi.lang") || "en";
 const t = (key, params = {}) => {
   let s = (STRINGS[lang] && STRINGS[lang][key]) ?? STRINGS.en[key] ?? key;
   for (const [k, v] of Object.entries(params)) s = s.replaceAll(`{${k}}`, v ?? "");

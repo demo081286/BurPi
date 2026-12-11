@@ -1,27 +1,27 @@
 {
-  "id": "rask-test",
-  "name": "Rask test (vann)",
+  "id": "water-test",
+  "name": "Quick test (water)",
   "style": "Test",
   "batch_l": null,
-  "notes": "Kort program for å teste maskinen med bare vann.",
+  "notes": "Short program to test the machine with water only.",
   "steps": [
     {
       "type": "rest",
-      "name": "Varm opp og hold",
+      "name": "Heat and hold",
       "target": 40,
       "minutes": 5,
       "pumps": true
     },
     {
       "type": "action",
-      "name": "Sjekk",
-      "message": "Sjekk at pumpene går og at det ikke lekker.",
+      "name": "Check",
+      "message": "Check that the pump runs and that nothing leaks.",
       "target": 40,
       "pumps": false
     },
     {
       "type": "cool",
-      "name": "Ferdig",
+      "name": "Done",
       "target": 100,
       "pumps": false
     }
