@@ -1,0 +1,29 @@
+{
+  "id": "rask-test",
+  "name": "Rask test (vann)",
+  "style": "Test",
+  "batch_l": null,
+  "notes": "Kort program for å teste maskinen med bare vann.",
+  "steps": [
+    {
+      "type": "rest",
+      "name": "Varm opp og hold",
+      "target": 40,
+      "minutes": 5,
+      "pumps": true
+    },
+    {
+      "type": "action",
+      "name": "Sjekk",
+      "message": "Sjekk at pumpene går og at det ikke lekker.",
+      "target": 40,
+      "pumps": false
+    },
+    {
+      "type": "cool",
+      "name": "Ferdig",
+      "target": 100,
+      "pumps": false
+    }
+  ]
+}

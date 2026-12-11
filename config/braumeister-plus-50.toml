@@ -1,0 +1,98 @@
+# BurPi machine profile: Speidel Braumeister PLUS 50 L, retrofitted with a Raspberry Pi.
+#
+# Original machine: 2 heating elements (3.2 kW total), 2 circulation pumps,
+# PT1000 sensor in the kettle. Check the rating plate on YOUR machine and
+# adjust `watts` below - the numbers are used for display and simulation only.
+#
+# Wiring: see docs/hardware.md. Pin numbers are BCM GPIO numbers.
+
+[burpi]
+name = "Braumeister PLUS 50 L"
+language = "nb"          # nb | en  (can be changed in the UI)
+host = "0.0.0.0"
+port = 8080
+data_dir = "data"
+
+[simulator]
+ambient_c = 18.0
+start_c = 14.0           # cold tap water
+loss_w_per_k = 12.0      # double-walled kettle with lid
+
+[safety]
+sensor_grace_s = 3       # seconds without a valid reading before the heaters lock
+no_rise_window_s = 600   # heating >= no_rise_power_pct for this long ...
+no_rise_min_c = 1.0      # ... must raise the temperature at least this much
+no_rise_power_pct = 80
+
+# --- Sensors -----------------------------------------------------------------
+
+[[sensors]]
+id = "kettle_temp"
+name = "Kjele"
+driver = "max31865"      # PT1000 via MAX31865 breakout on SPI0 CE0
+spi_bus = 0
+spi_device = 0
+rtd_nominal = 1000       # PT1000
+ref_resistor = 4300      # Adafruit PT1000 board; 430 for PT100 boards
+wires = 2                # the Braumeister sensor is 2-wire
+mains_hz = 50
+offset_c = 0.0           # calibrate against a trusted thermometer
+
+# --- Actors ------------------------------------------------------------------
+
+[[actors]]
+id = "heater_1"
+name = "Element 1"
+kind = "heater"
+driver = "gpio"          # zero-cross SSR, time-proportional control
+pin = 17
+watts = 1600
+window_s = 2.0
+
+[[actors]]
+id = "heater_2"
+name = "Element 2"
+kind = "heater"
+driver = "gpio"
+pin = 27
+watts = 1600
+window_s = 2.0
+
+[[actors]]
+id = "pump_1"
+name = "Pumpe 1"
+kind = "pump"
+driver = "gpio"          # relay module or small SSR
+pin = 22
+
+[[actors]]
+id = "pump_2"
+name = "Pumpe 2"
+kind = "pump"
+driver = "gpio"
+pin = 23
+
+# --- Kettles -----------------------------------------------------------------
+
+[[kettles]]
+id = "main"
+name = "Braumeister"
+sensor = "kettle_temp"
+heaters = ["heater_1", "heater_2"]
+pumps = ["pump_1", "pump_2"]
+volume_l = 50
+boil_detect_c = 98.5     # lower this if you brew at altitude
+max_temp_c = 105
+target_tolerance_c = 0.3
+
+[kettles.pid]
+kp = 25.0                # % power per degree of error
+ki = 0.04                # % per degree-second
+kd = 0.0
+ramp_band = 3.0          # full power until within this many degrees of target
+
+# Pump pauses during rests let the grain bed settle (like the original controller).
+# Set on_s/off_s to 0 to run the pumps continuously.
+[kettles.pump_cycle]
+on_s = 600
+off_s = 60

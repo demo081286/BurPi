@@ -1,0 +1,22 @@
+[Unit]
+Description=BurPi brewery controller
+After=network.target
+
+[Service]
+Type=notify
+NotifyAccess=main
+User=burpi
+SupplementaryGroups=gpio spi
+WorkingDirectory=/opt/burpi
+StateDirectory=burpi
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 -m burpi --config /etc/burpi/config.toml --data-dir /var/lib/burpi
+# If BurPi dies in any way, force every GPIO output off before anything else happens.
+ExecStopPost=/usr/bin/python3 -m burpi.safeoff --config /etc/burpi/config.toml
+Restart=on-failure
+RestartSec=3
+# The control loop pings systemd twice a second; if it hangs for 10 s, systemd restarts it.
+WatchdogSec=10
+
+[Install]
+WantedBy=multi-user.target

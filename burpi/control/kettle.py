@@ -1,0 +1,142 @@
+"""A kettle: one temperature sensor, one or more heating elements, zero or more pumps."""
+
+from __future__ import annotations
+
+from ..hal.base import Heater, Sensor, Switch
+from .pid import PID
+
+MODES = ("off", "auto", "power")
+
+
+class Kettle:
+    def __init__(self, cfg: dict, sensor: Sensor, heaters: list[Heater], pumps: list[Switch]):
+        self.id: str = cfg["id"]
+        self.name: str = cfg.get("name", self.id)
+        self.volume_l: float = cfg.get("volume_l", 0.0)
+        self.boil_detect_c: float = cfg.get("boil_detect_c", 98.5)
+        self.max_temp_c: float = cfg.get("max_temp_c", 105.0)
+        self.target_tolerance_c: float = cfg.get("target_tolerance_c", 0.3)
+        self.sensor = sensor
+        self.heaters = heaters
+        self.pumps = pumps
+        pid_cfg = cfg.get("pid", {})
+        self.pid = PID(pid_cfg.get("kp", 20.0), pid_cfg.get("ki", 0.03), pid_cfg.get("kd", 0.0),
+                       ramp_band=pid_cfg.get("ramp_band", 3.0))
+        cycle = cfg.get("pump_cycle") or {}
+        self.pump_cycle_on_s: float = float(cycle.get("on_s", 0) or 0)
+        self.pump_cycle_off_s: float = float(cycle.get("off_s", 0) or 0)
+
+        self.mode = "off"
+        self.target: float | None = None
+        self.manual_power = 0.0
+        self.pumps_wanted = False
+        self.pump_cycle_enabled = False  # the session turns this on during rests
+        self.temp: float | None = None
+        self.output = 0.0
+        self.locked = False  # set by the safety layer
+        self._cycle_t = 0.0
+        self._pump_rest = False
+        self._applied_pump_state: bool | None = None
+
+    # --- commands -------------------------------------------------------
+    def set_auto(self, target: float) -> None:
+        if self.mode != "auto":
+            self.pid.reset()
+        self.mode = "auto"
+        self.target = float(target)
+
+    def set_power(self, pct: float) -> None:
+        self.mode = "power"
+        self.manual_power = max(0.0, min(100.0, float(pct)))
+
+    def set_off(self) -> None:
+        self.mode = "off"
+        self.pid.reset()
+
+    def set_pumps(self, on: bool, cycle: bool = False) -> None:
+        if on and not self.pumps_wanted:
+            self._cycle_t = 0.0
+        self.pumps_wanted = bool(on)
+        self.pump_cycle_enabled = bool(cycle)
+
+    def at_target(self) -> bool:
+        return (self.temp is not None and self.target is not None
+                and self.temp >= self.target - self.target_tolerance_c)
+
+    def is_boiling(self) -> bool:
+        return self.temp is not None and self.temp >= self.boil_detect_c
+
+    @property
+    def total_watts(self) -> float:
+        return sum(h.watts for h in self.heaters)
+
+    # --- control loop ---------------------------------------------------
+    def read(self) -> float | None:
+        self.temp = self.sensor.read()
+        return self.temp
+
+    def control(self, dt: float) -> None:
+        out = 0.0
+        if not self.locked and self.temp is not None:
+            if self.mode == "auto" and self.target is not None:
+                out = self.pid.update(self.target, self.temp, dt)
+            elif self.mode == "power":
+                out = self.manual_power
+        self.output = out
+        for h in self.heaters:
+            h.set_power(out)
+        self._control_pumps(dt)
+
+    def _control_pumps(self, dt: float) -> None:
+        cycling = (self.pumps_wanted and self.pump_cycle_enabled
+                   and self.pump_cycle_on_s > 0 and self.pump_cycle_off_s > 0)
+        if cycling:
+            self._cycle_t += dt
+            period = self.pump_cycle_on_s + self.pump_cycle_off_s
+            self._pump_rest = (self._cycle_t % period) >= self.pump_cycle_on_s
+        else:
+            self._pump_rest = False
+        desired = self.pumps_wanted and not self._pump_rest
+        # Only drive the pumps when the wanted state changes, so a manual toggle
+        # of a single pump from the UI is respected until the next change.
+        if desired != self._applied_pump_state:
+            for p in self.pumps:
+                p.set(desired)
+            self._applied_pump_state = desired
+
+    def force_pumps(self, on: bool) -> None:
+        self.pumps_wanted = on
+        self._applied_pump_state = None
+
+    def all_off(self) -> None:
+        self.set_off()
+        self.pumps_wanted = False
+        self.pump_cycle_enabled = False
+        self.output = 0.0
+        for h in self.heaters:
+            h.set_power(0.0)
+        for p in self.pumps:
+            p.set(False)
+        self._applied_pump_state = False
+
+    def snapshot(self) -> dict:
+        return {
+            "id": self.id,
+            "name": self.name,
+            "temp": None if self.temp is None else round(self.temp, 2),
+            "target": self.target,
+            "mode": self.mode,
+            "manual_power": self.manual_power,
+            "output": round(self.output, 1),
+            "watts": round(self.total_watts * self.output / 100.0),
+            "total_watts": self.total_watts,
+            "boil_detect_c": self.boil_detect_c,
+            "max_temp_c": self.max_temp_c,
+            "pumps_wanted": self.pumps_wanted,
+            "pump_rest": self._pump_rest,
+            "locked": self.locked,
+            "heaters": [{"id": h.id, "name": h.name, "power": round(h.power, 1), "watts": h.watts}
+                        for h in self.heaters],
+            "pumps": [{"id": p.id, "name": p.name, "on": p.is_on} for p in self.pumps],
+            "pid": {"kp": self.pid.kp, "ki": self.pid.ki, "kd": self.pid.kd},
+        }

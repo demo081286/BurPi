@@ -1,0 +1,18 @@
+[project]
+name = "burpi"
+version = "0.1.0"
+description = "A friendly, open source brewery controller for the Raspberry Pi"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = []  # standard library only; gpiozero/spidev come with Raspberry Pi OS
+
+[project.optional-dependencies]
+pi = ["gpiozero", "spidev"]
+dev = ["pytest"]
+
+[project.scripts]
+burpi = "burpi.__main__:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

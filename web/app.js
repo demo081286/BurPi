@@ -1,0 +1,661 @@
+import { STRINGS } from "./i18n.js";
+
+// ---------------------------------------------------------------- helpers
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const el = (tag, attrs = {}, ...children) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of children.flat()) if (c != null) e.append(c instanceof Node ? c : document.createTextNode(c));
+  return e;
+};
+
+let lang = localStorage.getItem("burpi.lang") || "nb";
+const t = (key, params = {}) => {
+  let s = (STRINGS[lang] && STRINGS[lang][key]) ?? STRINGS.en[key] ?? key;
+  for (const [k, v] of Object.entries(params)) s = s.replaceAll(`{${k}}`, v ?? "");
+  return s;
+};
+const num = (v, dec = 1) =>
+  v == null || Number.isNaN(v) ? "–" : new Intl.NumberFormat(lang === "nb" ? "nb-NO" : "en-GB", { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(v);
+const deg = (v, dec = 1) => `${num(v, dec)} °C`;
+const clockTime = (s) => {
+  s = Math.max(0, Math.round(s));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  const p = (n) => String(n).padStart(2, "0");
+  return h ? `${h}:${p(m)}:${p(sec)}` : `${p(m)}:${p(sec)}`;
+};
+const duration = (s) => {
+  s = Math.max(0, Math.round(s));
+  const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
+  if (h) return lang === "nb" ? `${h} t ${m} min` : `${h} h ${m} min`;
+  if (s < 60) return lang === "nb" ? "under 1 min" : "under 1 min";
+  return `${m} min`;
+};
+
+async function api(path, body, method) {
+  const opts = { method: method || (body !== undefined ? "POST" : "GET"), headers: {} };
+  if (body !== undefined) {
+    if (typeof body === "string") opts.body = body;
+    else { opts.body = JSON.stringify(body); opts.headers["Content-Type"] = "application/json"; }
+  }
+  const r = await fetch(`/api/${path}`, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { toast(data.error || `Error ${r.status}`, true); throw new Error(data.error); }
+  if (data && data.kettles) render(data);
+  return data;
+}
+
+function applyStrings() {
+  document.documentElement.lang = lang;
+  $$("[data-t]").forEach((n) => { n.textContent = t(n.dataset.t); });
+}
+
+// ---------------------------------------------------------------- feedback
+function toast(text, error = false) {
+  const n = el("div", { class: "toast" }, text);
+  if (error) n.style.borderColor = "var(--danger)";
+  $("#toasts").append(n);
+  setTimeout(() => n.remove(), 4500);
+}
+
+let audioCtx;
+function chime(times = 3) {
+  try {
+    audioCtx = audioCtx || new AudioContext();
+    const now = audioCtx.currentTime;
+    for (let i = 0; i < times; i++) {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "sine";
+      o.frequency.value = i % 2 ? 1046 : 784;
+      g.gain.setValueAtTime(0.0001, now + i * 0.28);
+      g.gain.exponentialRampToValueAtTime(0.4, now + i * 0.28 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.28 + 0.25);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(now + i * 0.28);
+      o.stop(now + i * 0.28 + 0.3);
+    }
+  } catch { /* no audio available */ }
+}
+
+const alertQueue = [];
+function showAlert(eyebrow, title, text) {
+  alertQueue.push({ eyebrow, title, text });
+  if (alertQueue.length === 1) nextAlert();
+}
+function nextAlert() {
+  const a = alertQueue[0];
+  if (!a) { $("#alert").hidden = true; return; }
+  $("#alert-eyebrow").textContent = a.eyebrow;
+  $("#alert-title").textContent = a.title;
+  $("#alert-text").textContent = a.text || "";
+  $("#alert").hidden = false;
+  chime();
+}
+$("#alert-ok").addEventListener("click", () => { alertQueue.shift(); nextAlert(); });
+
+function confirmDialog(title, text, okLabel) {
+  return new Promise((resolve) => {
+    $("#dialog-title").textContent = title;
+    $("#dialog-text").textContent = text || "";
+    $("#dialog-ok").textContent = okLabel || t("confirm");
+    $("#dialog").hidden = false;
+    const done = (v) => { $("#dialog").hidden = true; ok.onclick = cancel.onclick = null; resolve(v); };
+    const ok = $("#dialog-ok"), cancel = $("#dialog-cancel");
+    ok.onclick = () => done(true);
+    cancel.onclick = () => done(false);
+  });
+}
+
+// ---------------------------------------------------------------- gauge
+const ARC = 270, R = 86, R2 = 72;
+const circ = (r) => 2 * Math.PI * r;
+let gaugeSeq = 0;
+function makeGauge(host) {
+  const gid = `gg${++gaugeSeq}`;
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 200 200");
+  svg.innerHTML = `
+    <defs><linearGradient id="${gid}" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#52c4ff"/><stop offset=".55" stop-color="#f5a524"/><stop offset="1" stop-color="#ff5a2a"/>
+    </linearGradient></defs>
+    <g transform="rotate(135 100 100)">
+      <circle cx="100" cy="100" r="${R}" fill="none" stroke="#252a34" stroke-width="12" stroke-linecap="round" stroke-dasharray="${circ(R) * ARC / 360} 999"/>
+      <circle class="g-val" cx="100" cy="100" r="${R}" fill="none" stroke="url(#${gid})" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 999" style="transition:stroke-dasharray .8s ease"/>
+      <circle cx="100" cy="100" r="${R2}" fill="none" stroke="#1d2129" stroke-width="5" stroke-linecap="round" stroke-dasharray="${circ(R2) * ARC / 360} 999"/>
+      <circle class="g-pow" cx="100" cy="100" r="${R2}" fill="none" stroke="#ff7a3d" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 999" style="transition:stroke-dasharray .8s ease"/>
+    </g>
+    <circle class="g-tgt" r="7" fill="#0e1014" stroke="#fff" stroke-width="3" cx="-50" cy="-50"/>`;
+  const center = el("div", { class: "g-center" },
+    el("div", { class: "g-temp" }), el("div", { class: "g-target" }),
+    el("div", { class: "g-chip" }, el("span", { class: "dot" }), el("span", { class: "g-chip-text" })));
+  const meta = el("div", { class: "g-meta" }, el("span", { class: "g-power" }), el("span", { class: "g-pumps" }));
+  const wrap = el("div", { class: "gauge" }, svg, center);
+  host.append(wrap, meta);
+  const val = $(".g-val", svg), pow = $(".g-pow", svg), tgt = $(".g-tgt", svg);
+  return (k, chip) => {
+    const frac = (v) => Math.max(0, Math.min(1, (v ?? 0) / 100));
+    val.setAttribute("stroke-dasharray", `${circ(R) * ARC / 360 * frac(k.temp)} 999`);
+    val.style.opacity = k.temp == null ? 0 : 1;
+    pow.setAttribute("stroke-dasharray", `${circ(R2) * ARC / 360 * (k.output / 100)} 999`);
+    pow.style.opacity = k.output > 0.5 ? 1 : 0;
+    if (k.mode === "auto" && k.target != null) {
+      const a = (135 + ARC * frac(k.target)) * Math.PI / 180;
+      tgt.setAttribute("cx", 100 + R * Math.cos(a));
+      tgt.setAttribute("cy", 100 + R * Math.sin(a));
+    } else { tgt.setAttribute("cx", -50); }
+    $(".g-temp", center).classList.toggle("wide", (k.temp ?? 0) >= 99.95);
+    $(".g-temp", center).innerHTML = k.temp == null ? "––" : `${num(k.temp, 1)}<small>°C</small>`;
+    $(".g-target", center).textContent =
+      k.mode === "auto" && k.target != null ? `${t("target")} ${deg(k.target)}` : k.mode === "power" ? `${t("power")} ${num(k.manual_power, 0)} %` : "";
+    const chipEl = $(".g-chip", center);
+    chipEl.className = `g-chip ${chip.cls || ""}`;
+    $(".g-chip-text", center).textContent = chip.text;
+    $(".g-power", meta).textContent = `🔥 ${num(k.output, 0)} % · ${num(k.watts, 0)} W`;
+    const pumpsOn = k.pumps.filter((p) => p.on).length;
+    const pm = $(".g-pumps", meta);
+    pm.className = `g-pumps ${pumpsOn ? "pumps-on" : ""}`;
+    pm.textContent = k.pumps.length ? `${t("pumps")} ${pumpsOn}/${k.pumps.length}${k.pump_rest ? ` (${t("pump_paused")})` : ""}` : "";
+  };
+}
+
+// ---------------------------------------------------------------- chart
+const history = [];
+function drawChart(speed) {
+  const c = $("#chart");
+  if (!c.offsetParent) return;
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
+  const g = c.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  if (history.length < 2) return;
+  const now = history[history.length - 1][0], span = 3600;
+  const pts = history.filter((p) => p[0] >= now - span);
+  const temps = pts.flatMap((p) => [p[1], p[2]]).filter((v) => v != null);
+  let lo = Math.floor(Math.min(...temps) - 2), hi = Math.ceil(Math.max(...temps) + 2);
+  if (hi - lo < 10) { const m = (hi + lo) / 2; lo = m - 5; hi = m + 5; }
+  const padL = 34, padB = 4, padT = 16;
+  const x = (s) => padL + (w - padL - 4) * (1 - (now - s) / span);
+  const y = (v) => padT + (h - padT - padB) * (1 - (v - lo) / (hi - lo));
+  g.font = "600 11px system-ui"; g.fillStyle = "#6f7785"; g.strokeStyle = "#232833"; g.lineWidth = 1;
+  for (let i = 0; i <= 3; i++) {
+    const v = lo + (hi - lo) * i / 3;
+    g.beginPath(); g.moveTo(padL, y(v)); g.lineTo(w, y(v)); g.stroke();
+    g.fillText(Math.round(v) + "°", 4, y(v) + 4);
+  }
+  g.fillText(t("chart_title"), padL + 4, 11);
+  // power as soft bars
+  g.fillStyle = "rgba(255,122,61,.12)";
+  for (const p of pts) { const ph = (h - padT - padB) * p[3] / 100; g.fillRect(x(p[0]) - 1, h - padB - ph, 2.5, ph); }
+  const line = (idx, color, dash) => {
+    g.beginPath(); g.setLineDash(dash || []); g.strokeStyle = color; g.lineWidth = 2.4; let on = false;
+    for (const p of pts) { if (p[idx] == null) { on = false; continue; } on ? g.lineTo(x(p[0]), y(p[idx])) : g.moveTo(x(p[0]), y(p[idx])); on = true; }
+    g.stroke(); g.setLineDash([]);
+  };
+  line(2, "rgba(255,255,255,.45)", [5, 5]);
+  line(1, "#f5a524");
+}
+
+function heatEta(k) {
+  // Estimate from the last few minutes of history (process seconds).
+  if (k.temp == null || history.length < 6) return null;
+  const last = history[history.length - 1], from = history.find((p) => p[0] >= last[0] - 180 && p[1] != null);
+  if (!from || last[0] - from[0] < 30) return null;
+  const rate = (last[1] - from[1]) / (last[0] - from[0]);
+  const goal = k.mode === "auto" ? k.target : k.boil_detect_c;
+  if (rate <= 0.002 || goal == null) return null;
+  return (goal - k.temp) / rate;
+}
+
+// ---------------------------------------------------------------- state & render
+let S = null;
+let lastEventId = null;
+let view = "brew";
+let gaugeBrew, gaugeManual;
+
+function kettleOf(snap) { return snap.kettles.find((k) => k.id === (snap.session?.kettle || "main")) || snap.kettles[0]; }
+
+function chipFor(k, sess) {
+  if (k.locked) return { cls: "locked", text: t("locked") };
+  if (sess && sess.state === "paused") return { cls: "", text: t("paused") };
+  if (k.output > 0 && k.temp != null && k.temp >= k.boil_detect_c) return { cls: "heating", text: t("phase_boiling") };
+  if (k.output > 0 && (k.mode === "power" || (k.target != null && k.temp != null && k.temp < k.target - 0.3))) return { cls: "heating", text: t("heating") };
+  if (k.mode === "auto") return { cls: "holding", text: t("phase_holding", { t: deg(k.target) }) };
+  return { cls: "", text: t("mode_off") };
+}
+
+function render(snap) {
+  const first = !S;
+  S = snap;
+  if (snap.language && snap.language !== lang) { lang = snap.language; localStorage.setItem("burpi.lang", lang); applyStrings(); renderRecipes(); }
+  const k = kettleOf(snap);
+  const sess = snap.session;
+
+  // history
+  const lastP = history[history.length - 1];
+  const restarted = lastP && snap.process_s < lastP[0] - 60;
+  if (!lastP || snap.process_s - lastP[0] >= 5 || restarted) {
+    if (restarted) history.length = 0;
+    history.push([snap.process_s, k.temp, k.mode === "auto" ? k.target : null, k.output]);
+    if (history.length > 5000) history.splice(0, history.length - 5000);
+  }
+
+  // top bar
+  const simB = $("#sim-badge");
+  simB.hidden = !snap.simulate;
+  simB.textContent = `${t("simulator")}${snap.speed > 1 ? ` ×${snap.speed}` : ""}`;
+  $("#top-title").textContent = sess && (sess.state === "running" || sess.state === "paused") ? sess.recipe.name : snap.name;
+
+  // faults
+  const fault = snap.faults[0];
+  $("#fault").hidden = !fault;
+  if (fault) $("#fault-msg").textContent = snap.faults.map((f) => t(`fault_${f.code}`, f.params)).join(" ");
+
+  // events
+  const maxId = snap.events.length ? snap.events[snap.events.length - 1].id : 0;
+  if (lastEventId === null || first) lastEventId = maxId;
+  for (const e of snap.events) if (e.id > lastEventId) onEvent(e);
+  lastEventId = Math.max(lastEventId, maxId);
+
+  gaugeBrew(k, chipFor(k, sess));
+  gaugeManual(k, chipFor(k, sess));
+  renderBrew(snap, k, sess);
+  renderManual(snap, k, sess);
+  renderSettings(snap);
+  drawChart(snap.speed);
+}
+
+function onEvent(e) {
+  const p = { ...e };
+  if (e.target != null) p.target = deg(e.target);
+  switch (e.type) {
+    case "hop_addition": showAlert(t("hop_now"), `${e.name}`, e.amount); break;
+    case "action_required": showAlert(t("action_needed"), e.name, e.message); break;
+    case "boil_started": chime(2); toast(t("ev_boil_started")); break;
+    case "session_done": showAlert("🍺", t("session_done_title"), t("session_done_text")); break;
+    case "fault": chime(4); break;
+    case "step_started": break;
+    default: { const key = `ev_${e.type}`; if (STRINGS.en[key]) toast(t(key, p)); }
+  }
+}
+
+// ---------------------------------------------------------------- brew view
+let timelineKey = "";
+function renderBrew(snap, k, sess) {
+  const active = sess && (sess.state === "running" || sess.state === "paused");
+  const finished = sess && (sess.state === "done" || sess.state === "stopped");
+  $("#idle-panel").hidden = !!sess;
+  $("#done-panel").hidden = !finished;
+  $("#step-panel").hidden = !active;
+  $("#timeline").hidden = !active;
+  if (finished) {
+    $("#done-title").textContent = sess.state === "done" ? t("session_done_title") : t("session_stopped_title");
+    $("#done-text").textContent = sess.recipe.name;
+  }
+  if (!active) return;
+
+  const step = sess.steps[sess.index];
+  $("#step-count").textContent = t("step_of", { n: sess.index + 1, total: sess.steps.length });
+  $("#step-total").textContent = sess.remaining_total_s > 0 ? t("remaining_total", { time: duration(sess.remaining_total_s) }) : "";
+  $("#step-name").textContent = step.name;
+
+  const phaseEl = $("#step-phase");
+  const eta = heatEta(k);
+  let phaseText = "";
+  if (sess.phase === "heating") {
+    if (step.type === "boil") phaseText = eta ? `${t("phase_heating_boil")} · ${duration(eta)}` : t("phase_heating_boil");
+    else if (step.type === "heat") phaseText = t("phase_heating", { t: deg(step.target) });
+    else phaseText = eta ? t("phase_heating_eta", { t: deg(step.target), eta: duration(eta) }) : t("phase_heating", { t: deg(step.target) });
+  } else if (sess.phase === "holding") phaseText = t("phase_holding", { t: deg(step.target) });
+  else if (sess.phase === "boiling") phaseText = `${t("phase_boiling")} · ${num(step.power, 0)} %`;
+  else if (sess.phase === "cooling") phaseText = t("phase_cooling", { t: deg(step.target) });
+  else if (sess.phase === "waiting_user") phaseText = t("phase_waiting_user");
+  phaseEl.textContent = phaseText;
+  phaseEl.hidden = sess.waiting_for_user;
+  $("#btn-next").hidden = sess.waiting_for_user;
+  phaseEl.className = `phase ${sess.phase}`;
+
+  const paused = $("#step-paused");
+  paused.hidden = sess.state !== "paused";
+  paused.textContent = sess.recovered ? t("paused_recovered") : t("paused_manual");
+
+  const timed = step.minutes != null;
+  const timerWrap = $("#step-timer-wrap"), timer = $("#step-timer");
+  timerWrap.hidden = step.type === "action";
+  if (timed) {
+    timer.textContent = clockTime(sess.remaining_step_s);
+    timer.classList.toggle("dim", sess.phase === "heating");
+    $("#step-progress").style.width = `${Math.min(100, 100 * sess.elapsed_s / Math.max(1, step.minutes * 60))}%`;
+  } else {
+    timer.textContent = eta ? clockTime(eta) : "––:––";
+    timer.classList.add("dim");
+    $("#step-progress").style.width = step.type === "heat" && k.temp != null ? `${Math.min(100, 100 * k.temp / step.target)}%` : "0%";
+  }
+
+  $("#step-action").hidden = !sess.waiting_for_user;
+  $("#step-message").textContent = step.message || "";
+
+  const hop = sess.next_hop;
+  $("#step-hop").hidden = !hop;
+  if (hop) {
+    $("#hop-name").textContent = hop.name;
+    $("#hop-amount").textContent = hop.amount;
+    $("#hop-in").textContent = sess.phase === "boiling" ? t("in_time", { time: clockTime(hop.in_s) }) : `${num(hop.minutes, 0)} min`;
+  }
+
+  const pauseBtn = $("#btn-pause");
+  pauseBtn.textContent = sess.state === "paused" ? t("resume") : t("pause");
+  pauseBtn.className = `btn ${sess.state === "paused" ? "btn-primary" : "btn-secondary"}`;
+
+  const key = `${sess.recipe.id}:${sess.index}:${lang}`;
+  if (key !== timelineKey) {
+    timelineKey = key;
+    const tl = $("#timeline");
+    tl.replaceChildren(...sess.steps.map((s, i) =>
+      el("div", { class: `tl ${i < sess.index ? "done" : i === sess.index ? "current" : ""}` },
+        el("span", { class: "n" }, i < sess.index ? "✓" : String(i + 1)),
+        s.name + (s.minutes ? ` · ${num(s.minutes, 0)} min` : s.target != null && s.type !== "action" ? ` · ${num(s.target, 0)}°` : ""))));
+    const cur = tl.children[sess.index];
+    if (cur) cur.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  }
+}
+
+$("#btn-pause").addEventListener("click", () => api(`session/${S.session.state === "paused" ? "resume" : "pause"}`, {}));
+$("#btn-confirm").addEventListener("click", () => api("session/confirm", {}));
+$("#btn-next").addEventListener("click", async () => { if (await confirmDialog(t("next_step_title"), t("next_step_text"))) api("session/next", {}); });
+$("#btn-stopbrew").addEventListener("click", async () => { if (await confirmDialog(t("stop_brew_title"), t("stop_brew_text"), t("stop_brew"))) api("session/stop", {}); });
+$("#done-new").addEventListener("click", () => api("session/clear", {}));
+
+// ---------------------------------------------------------------- manual view
+let pendingTarget = null, targetTimer = null;
+function renderManual(snap, k, sess) {
+  $("#manual-note").hidden = !(sess && sess.state === "running");
+  $$("#mode-seg button").forEach((b) => b.classList.toggle("on", b.dataset.mode === k.mode));
+  $("#auto-ctrl").hidden = k.mode === "power";
+  $("#power-ctrl").hidden = k.mode !== "power";
+  const shownTarget = pendingTarget ?? k.target ?? Math.round(k.temp ?? 20);
+  $("#target-val").textContent = num(shownTarget, 1);
+  $$("#temp-presets button").forEach((b) => b.classList.toggle("on", k.mode === "auto" && +b.dataset.v === k.target));
+  const slider = $("#power-slider");
+  if (document.activeElement !== slider) slider.value = k.manual_power;
+  slider.style.setProperty("--p", `${slider.value}%`);
+  $("#power-val").textContent = num(+slider.value, 0);
+  $$("#power-presets button").forEach((b) => b.classList.toggle("on", k.mode === "power" && +b.dataset.v === k.manual_power));
+
+  const pumpKey = k.pumps.map((p) => p.id + p.on).join() + lang;
+  const tiles = $("#pump-tiles");
+  if (tiles.dataset.key !== pumpKey) {
+    tiles.dataset.key = pumpKey;
+    const all = k.pumps.length > 1 ? [el("button", { class: `tile ${k.pumps.every((p) => p.on) ? "on" : ""}`, onclick: () => api(`kettles/${k.id}`, { pumps: !k.pumps.every((p) => p.on) }) },
+      el("span", { class: "t-name" }, t("both_pumps")), el("span", { class: "t-state" }, k.pumps.every((p) => p.on) ? t("on") : t("off")))] : [];
+    tiles.replaceChildren(...all, ...k.pumps.map((p) => el("button", { class: `tile ${p.on ? "on" : ""}`, onclick: () => api(`switches/${p.id}`, { on: !p.on }) },
+      el("span", { class: "t-name" }, p.name), el("span", { class: "t-state" }, p.on ? t("on") : t("off")))));
+  }
+  const others = snap.switches.filter((s) => !s.kettle_pump);
+  $("#other-outputs").hidden = !others.length;
+  const swKey = others.map((s) => s.id + s.on).join() + lang;
+  const st = $("#switch-tiles");
+  if (st.dataset.key !== swKey) {
+    st.dataset.key = swKey;
+    st.replaceChildren(...others.map((s) => el("button", { class: `tile ${s.on ? "on" : ""}`, onclick: () => api(`switches/${s.id}`, { on: !s.on }) },
+      el("span", { class: "t-name" }, s.name), el("span", { class: "t-state" }, s.on ? t("on") : t("off")))));
+  }
+}
+
+function sendTarget(v) {
+  pendingTarget = Math.max(0, Math.min(100, Math.round(v * 2) / 2));
+  $("#target-val").textContent = num(pendingTarget, 1);
+  clearTimeout(targetTimer);
+  targetTimer = setTimeout(async () => {
+    const k = kettleOf(S);
+    try { await api(`kettles/${k.id}`, { mode: "auto", target: pendingTarget }); } finally { pendingTarget = null; }
+  }, 450);
+}
+$$("#mode-seg button").forEach((b) => b.addEventListener("click", () => {
+  const k = kettleOf(S), mode = b.dataset.mode;
+  api(`kettles/${k.id}`, mode === "auto" ? { mode, target: k.target ?? Math.round(k.temp ?? 20) } : { mode });
+}));
+$$(".stepper button").forEach((b) => b.addEventListener("click", () => {
+  const k = kettleOf(S);
+  sendTarget((pendingTarget ?? k.target ?? Math.round(k.temp ?? 20)) + +b.dataset.dt);
+}));
+$("#temp-presets").append(...[38, 52, 63, 66, 72, 78].map((v) => el("button", { "data-v": v, onclick: () => sendTarget(v) }, `${v}°`)));
+$("#power-presets").append(...[0, 25, 50, 75, 100].map((v) => el("button", { "data-v": v, onclick: () => api(`kettles/${kettleOf(S).id}`, { mode: "power", power: v }) }, `${v} %`)));
+const slider = $("#power-slider");
+slider.addEventListener("input", () => { slider.style.setProperty("--p", `${slider.value}%`); $("#power-val").textContent = slider.value; });
+slider.addEventListener("change", () => api(`kettles/${kettleOf(S).id}`, { mode: "power", power: +slider.value }));
+
+// ---------------------------------------------------------------- recipes
+let recipes = [];
+async function loadRecipes() {
+  recipes = await api("recipes");
+  renderRecipes();
+}
+function stepCountLabel(r) { return [t("steps", { n: r.steps }), r.minutes ? t("timed", { min: Math.round(r.minutes) }) : null, r.batch_l ? `${num(r.batch_l, 0)} L` : null].filter(Boolean); }
+function renderRecipes() {
+  const list = $("#recipe-list");
+  list.replaceChildren(...recipes.map((r) => el("div", { class: "recipe" },
+    el("div", {}, el("div", { class: "r-name" }, r.name), el("div", { class: "muted small" }, r.style || "")),
+    el("div", { class: "r-meta" }, ...stepCountLabel(r).map((s) => el("span", { class: "pill" }, s))),
+    el("div", { class: "row gap" },
+      el("button", { class: "btn btn-ghost", onclick: () => openEditor(r.id) }, t("edit")),
+      el("button", { class: "btn btn-primary", onclick: () => startBrew(r) }, t("start"))))));
+  const quick = $("#quick-recipes");
+  quick.replaceChildren(...recipes.slice(0, 3).map((r) => el("div", { class: "quick" },
+    el("div", { class: "q-text" }, el("div", { class: "q-name" }, r.name), el("div", { class: "q-meta" }, stepCountLabel(r).join(" · "))),
+    el("button", { class: "btn btn-primary", onclick: () => startBrew(r) }, t("start")))));
+}
+async function startBrew(r) {
+  if (!(await confirmDialog(`${t("start_brew_title")}`, `${r.name}. ${t("start_brew_text")}`, t("start")))) return;
+  await api("session/start", { recipe_id: r.id });
+  go("brew");
+}
+$("#import-file").addEventListener("change", async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const res = await api("recipes/import", await f.text());
+  e.target.value = "";
+  toast(t("import_ok", { n: res.imported.length }));
+  loadRecipes();
+});
+$("#btn-new-recipe").addEventListener("click", () => openEditor(null));
+
+// --- editor
+const STEP_DEFAULTS = {
+  heat: { type: "heat", name: "", target: 66, pumps: true },
+  rest: { type: "rest", name: "", target: 66, minutes: 60, pumps: true },
+  action: { type: "action", name: "", message: "", target: "", pumps: false },
+  boil: { type: "boil", name: "", minutes: 60, power: 85, pumps: false, hops: [] },
+  cool: { type: "cool", name: "", target: 20, pumps: false },
+};
+let draft = null, draftIsNew = false;
+async function openEditor(id) {
+  draftIsNew = !id;
+  draft = id ? await api(`recipes/${encodeURIComponent(id)}`) : { name: "", style: "", notes: "", batch_l: 50, steps: [
+    { ...STEP_DEFAULTS.heat, name: t("type_heat"), target: 66 }, { ...STEP_DEFAULTS.rest, name: t("type_rest") },
+    { ...STEP_DEFAULTS.boil, name: t("type_boil"), hops: [] }, { ...STEP_DEFAULTS.cool, name: t("type_cool") }] };
+  renderEditor();
+  $("#editor").hidden = false;
+}
+const field = (label, input, cls = "") => el("label", { class: `field ${cls}` }, label, input);
+const bind = (obj, key, attrs = {}, cast = (v) => v) => {
+  const i = el("input", { value: obj[key] ?? "", ...attrs });
+  i.addEventListener("input", () => { obj[key] = cast(i.value); });
+  return i;
+};
+const numCast = (v) => (v === "" ? "" : Number(v.replace(",", ".")));
+function renderEditor() {
+  const ed = $("#editor");
+  const steps = draft.steps.map((s, i) => {
+    const typeSel = el("select", {}, ...Object.keys(STEP_DEFAULTS).map((ty) => el("option", { value: ty, selected: ty === s.type }, t(`type_${ty}`))));
+    typeSel.addEventListener("change", () => { draft.steps[i] = { ...STEP_DEFAULTS[typeSel.value], name: s.name || t(`type_${typeSel.value}`) }; renderEditor(); });
+    const grid = el("div", { class: "estep-grid" }, field(t("step_type"), typeSel), field(t("name"), bind(s, "name"), "wide"));
+    if (["heat", "rest", "cool"].includes(s.type)) grid.append(field(`${t("target")} °C`, bind(s, "target", { inputmode: "decimal" }, numCast)));
+    if (s.type === "action") grid.append(field(t("hold_temp"), bind(s, "target", { inputmode: "decimal" }, numCast)));
+    if (["rest", "boil"].includes(s.type)) grid.append(field(t("minutes"), bind(s, "minutes", { inputmode: "numeric" }, numCast)));
+    if (s.type === "boil") grid.append(field(t("boil_power"), bind(s, "power", { inputmode: "numeric" }, numCast)));
+    const pumps = el("input", { type: "checkbox", checked: !!s.pumps });
+    pumps.addEventListener("change", () => { s.pumps = pumps.checked; });
+    grid.append(el("label", { class: "check" }, pumps, t("pumps")));
+    const box = el("div", { class: "estep" },
+      el("div", { class: "estep-head" }, el("span", { class: "n" }, String(i + 1)), el("strong", { style: "flex:1" }, s.name || t(`type_${s.type}`)),
+        el("button", { class: "btn btn-ghost btn-icon", disabled: i === 0, onclick: () => { [draft.steps[i - 1], draft.steps[i]] = [draft.steps[i], draft.steps[i - 1]]; renderEditor(); } }, "↑"),
+        el("button", { class: "btn btn-ghost btn-icon", disabled: i === draft.steps.length - 1, onclick: () => { [draft.steps[i + 1], draft.steps[i]] = [draft.steps[i], draft.steps[i + 1]]; renderEditor(); } }, "↓"),
+        el("button", { class: "btn btn-ghost btn-icon btn-danger-text", onclick: () => { draft.steps.splice(i, 1); renderEditor(); } }, "✕")),
+      grid);
+    if (s.type === "action") {
+      const ta = el("textarea", {}, s.message || "");
+      ta.addEventListener("input", () => { s.message = ta.value; });
+      box.append(field(t("message"), ta));
+    }
+    if (s.type === "boil") {
+      s.hops = s.hops || [];
+      box.append(el("div", { class: "hops" }, el("div", { class: "eyebrow" }, t("hops")),
+        ...s.hops.map((h, j) => el("div", { class: "hop-row" },
+          field(t("name"), bind(h, "name")), field(t("amount"), bind(h, "amount")),
+          field(t("hop_minutes"), bind(h, "minutes", { inputmode: "numeric" }, numCast)),
+          el("button", { class: "btn btn-ghost btn-icon btn-danger-text", onclick: () => { s.hops.splice(j, 1); renderEditor(); } }, "✕"))),
+        el("button", { class: "btn btn-ghost btn-sm", onclick: () => { s.hops.push({ name: "", amount: "", minutes: 10 }); renderEditor(); } }, `+ ${t("add_hop")}`)));
+    }
+    return box;
+  });
+  const addStep = el("select", { class: "btn btn-ghost" }, el("option", { value: "" }, `+ ${t("add_step")}`),
+    ...Object.keys(STEP_DEFAULTS).map((ty) => el("option", { value: ty }, t(`type_${ty}`))));
+  addStep.addEventListener("change", () => { if (!addStep.value) return; draft.steps.push({ ...STEP_DEFAULTS[addStep.value], name: t(`type_${addStep.value}`), hops: addStep.value === "boil" ? [] : undefined }); renderEditor(); });
+
+  const notes = el("textarea", {}, draft.notes || "");
+  notes.addEventListener("input", () => { draft.notes = notes.value; });
+  ed.replaceChildren(
+    el("div", { class: "editor-head" },
+      el("button", { class: "btn btn-ghost", onclick: () => { ed.hidden = true; } }, t("cancel")),
+      el("h2", {}, t("edit_recipe")),
+      draftIsNew ? null : el("button", { class: "btn btn-ghost btn-danger-text", onclick: deleteDraft }, t("delete")),
+      el("button", { class: "btn btn-primary", onclick: saveDraft }, t("save"))),
+    el("div", { class: "editor-body" },
+      el("div", { class: "card" }, el("div", { class: "estep-grid" },
+        field(t("name"), bind(draft, "name"), "wide"), field(t("style"), bind(draft, "style"), "wide"),
+        field(t("batch"), bind(draft, "batch_l", { inputmode: "decimal" }, numCast))), field(t("notes"), notes)),
+      ...steps, addStep));
+}
+async function saveDraft() {
+  const body = { ...draft, _overwrite: !draftIsNew };
+  const saved = await api("recipes", body);
+  if (!draftIsNew && draft.id && saved.id !== draft.id) await api(`recipes/${encodeURIComponent(draft.id)}`, undefined, "DELETE");
+  $("#editor").hidden = true;
+  toast(t("saved"));
+  loadRecipes();
+}
+async function deleteDraft() {
+  if (!(await confirmDialog(t("delete_recipe_title"), draft.name, t("delete")))) return;
+  await api(`recipes/${encodeURIComponent(draft.id)}`, undefined, "DELETE");
+  $("#editor").hidden = true;
+  toast(t("deleted"));
+  loadRecipes();
+}
+
+// ---------------------------------------------------------------- settings
+let settingsKey = "";
+function renderSettings(snap) {
+  $$("#lang-seg button").forEach((b) => b.classList.toggle("on", b.dataset.lang === lang));
+  $("#version").textContent = snap.version;
+  const key = `${lang}:${snap.kettles.map((k) => `${k.pid.kp},${k.pid.ki},${k.pid.kd}`).join()}:${!!snap.sim}`;
+  if (key !== settingsKey) {
+    settingsKey = key;
+    const k = snap.kettles[0];
+    const kv = $("#machine-info");
+    kv.replaceChildren(el("dl", { class: "kv" },
+      el("dt", {}, t("machine")), el("dd", {}, snap.name),
+      ...snap.kettles.flatMap((kt) => [el("dt", {}, kt.name), el("dd", {}, `${num(kt.total_watts, 0)} W · ${kt.heaters.length}× ${t("heater")} · ${kt.pumps.length}× ${t("pumps").toLowerCase()}`)]),
+      el("dt", {}, t("sensors")), el("dd", {}, snap.sensors.map((s) => `${s.name} (${s.driver})`).join(", ")),
+      el("dt", {}, t("outputs")), el("dd", {}, [...k.heaters.map((h) => h.name), ...snap.switches.map((s) => s.name)].join(", "))));
+    const form = $("#pid-form");
+    form.replaceChildren(...snap.kettles.map((kt) => {
+      const g = { ...kt.pid };
+      return el("div", { class: "ctrl" },
+        snap.kettles.length > 1 ? el("strong", {}, kt.name) : null,
+        el("div", { class: "form-row" }, ...["kp", "ki", "kd"].map((n) => field(n[0].toUpperCase() + n.slice(1), bind(g, n, { inputmode: "decimal" }, numCast)))),
+        el("button", { class: "btn btn-secondary", onclick: async () => { await api("settings", { pid: { [kt.id]: g } }); toast(t("saved")); } }, t("save")));
+    }));
+    $("#sim-card").hidden = !snap.sim;
+    if (snap.sim) {
+      const sk = snap.kettles[0];
+      const w = { water_c: 20 };
+      $("#sim-controls").replaceChildren(el("div", { class: "ctrl" },
+        el("div", { class: "tiles" },
+          el("button", { class: "tile", id: "sim-disc", onclick: () => api(`sim/${sk.id}`, { disconnected: !S.sim[sk.id].disconnected }) }, el("span", { class: "t-name" }, t("sim_disconnect")), el("span", { class: "t-state" })),
+          el("button", { class: "tile", id: "sim-dry", onclick: () => api(`sim/${sk.id}`, { dry: !S.sim[sk.id].dry }) }, el("span", { class: "t-name" }, t("sim_dry")), el("span", { class: "t-state" }))),
+        el("div", { class: "row gap" }, field(t("sim_water"), bind(w, "water_c", { inputmode: "decimal" }, numCast)),
+          el("button", { class: "btn btn-secondary", style: "align-self:flex-end", onclick: () => api(`sim/${sk.id}`, { water_c: w.water_c }) }, t("confirm")))));
+    }
+  }
+  if (snap.sim) {
+    const s = snap.sim[snap.kettles[0].id];
+    for (const [id, on] of [["#sim-disc", s.disconnected], ["#sim-dry", s.dry]]) {
+      const b = $(id);
+      if (!b) continue;
+      b.classList.toggle("on", on);
+      $(".t-state", b).textContent = on ? t("on") : t("off");
+    }
+  }
+}
+$$("#lang-seg button").forEach((b) => b.addEventListener("click", () => {
+  lang = b.dataset.lang;
+  localStorage.setItem("burpi.lang", lang);
+  applyStrings();
+  timelineKey = "";
+  api("settings", { language: lang });
+}));
+
+// ---------------------------------------------------------------- navigation & global
+function go(v) {
+  view = v;
+  $$(".view").forEach((s) => { s.hidden = s.id !== `view-${v}`; });
+  $$(".tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.view === v));
+  if (v === "recipes") loadRecipes();
+  if (S) drawChart(S.speed);
+}
+$$(".tabbar button").forEach((b) => b.addEventListener("click", () => go(b.dataset.view)));
+$$("[data-goto]").forEach((b) => b.addEventListener("click", () => go(b.dataset.goto)));
+$("#estop").addEventListener("click", async () => {
+  if (await confirmDialog(t("stop_all_title"), t("stop_all_text"), t("stop_all"))) api("stop", {});
+});
+$("#fault-ack").addEventListener("click", async () => {
+  const r = await api("faults/ack", {});
+  if (r.still_active?.length) toast(t("fault_still_active"), true);
+});
+setInterval(() => {
+  $("#clock").textContent = new Date().toLocaleTimeString(lang === "nb" ? "nb-NO" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+}, 1000);
+window.addEventListener("resize", () => S && drawChart(S.speed));
+
+function connect() {
+  const es = new EventSource("/api/stream");
+  const conn = $("#conn");
+  es.onmessage = (m) => {
+    conn.classList.remove("down");
+    conn.title = t("connected");
+    try { render(JSON.parse(m.data)); } catch (err) { console.error(err); }
+  };
+  es.onerror = () => { conn.classList.add("down"); conn.title = t("disconnected"); };
+}
+
+async function init() {
+  applyStrings();
+  gaugeBrew = makeGauge($("#brew-gauge"));
+  gaugeManual = makeGauge($("#manual-gauge"));
+  go("brew");
+  const snap = await api("state");
+  const k = kettleOf(snap);
+  const h = await fetch(`/api/history/${k.id}`).then((r) => r.json());
+  history.splice(0, history.length, ...h.points);
+  render(snap);
+  loadRecipes();
+  connect();
+}
+init();

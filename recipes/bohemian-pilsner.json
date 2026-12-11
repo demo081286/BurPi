@@ -1,0 +1,92 @@
+{
+  "id": "bohemian-pilsner",
+  "name": "Bohemian Pilsner",
+  "style": "Czech Premium Pale Lager",
+  "batch_l": 50,
+  "notes": "Klassisk trinnmesking for Braumeister.",
+  "steps": [
+    {
+      "type": "heat",
+      "name": "Oppvarming til innmesking",
+      "target": 38,
+      "pumps": true
+    },
+    {
+      "type": "action",
+      "name": "Innmesking",
+      "message": "Sett i maltrøret og rør inn malten. Trykk Ferdig når alt er på plass.",
+      "target": 38,
+      "pumps": false
+    },
+    {
+      "type": "rest",
+      "name": "Proteinrast",
+      "target": 52,
+      "minutes": 10,
+      "pumps": true
+    },
+    {
+      "type": "rest",
+      "name": "Maltoserast",
+      "target": 63,
+      "minutes": 40,
+      "pumps": true
+    },
+    {
+      "type": "rest",
+      "name": "Dekstrinrast",
+      "target": 72,
+      "minutes": 25,
+      "pumps": true
+    },
+    {
+      "type": "rest",
+      "name": "Utmesking",
+      "target": 78,
+      "minutes": 10,
+      "pumps": true
+    },
+    {
+      "type": "action",
+      "name": "Løft maltrøret",
+      "message": "Løft maltrøret og la det renne av. Skyll om ønskelig. Trykk Ferdig for å starte koken.",
+      "target": 78,
+      "pumps": false
+    },
+    {
+      "type": "boil",
+      "name": "Kok",
+      "minutes": 90,
+      "power": 85,
+      "pumps": false,
+      "hops": [
+        {
+          "name": "Saaz",
+          "amount": "120 g",
+          "minutes": 60
+        },
+        {
+          "name": "Saaz",
+          "amount": "80 g",
+          "minutes": 30
+        },
+        {
+          "name": "Saaz",
+          "amount": "80 g",
+          "minutes": 5
+        },
+        {
+          "name": "Protafloc",
+          "amount": "1 tablett",
+          "minutes": 15
+        }
+      ]
+    },
+    {
+      "type": "cool",
+      "name": "Kjøling",
+      "target": 10,
+      "pumps": false
+    }
+  ]
+}

@@ -1,0 +1,213 @@
+"""HTTP API + live updates (Server-Sent Events) + the web UI. Standard library only."""
+
+from __future__ import annotations
+
+import json
+import logging
+import mimetypes
+import time
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+
+from .app import Brewery, CommandError
+
+log = logging.getLogger(__name__)
+
+WEB_ROOT = Path(__file__).resolve().parent.parent / "web"
+MAX_BODY = 2 * 1024 * 1024
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "BurPi"
+    brewery: Brewery  # set on the subclass in make_server()
+
+    def log_message(self, fmt, *args):  # quieter than the default
+        log.debug("%s - %s", self.address_string(), fmt % args)
+
+    # --- plumbing ---------------------------------------------------------
+    def _send_json(self, data, status: int = 200) -> None:
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _error(self, status: int, message: str) -> None:
+        self._send_json({"error": message}, status)
+
+    def _body(self) -> bytes:
+        length = int(self.headers.get("Content-Length") or 0)
+        if length > MAX_BODY:
+            raise CommandError("Request too large")
+        return self.rfile.read(length) if length else b""
+
+    def _json_body(self) -> dict:
+        raw = self._body()
+        if not raw:
+            return {}
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            raise CommandError("Body must be JSON") from None
+        if not isinstance(data, dict):
+            raise CommandError("Body must be a JSON object")
+        return data
+
+    def _parts(self) -> list[str]:
+        path = urlparse(self.path).path
+        return [unquote(p) for p in path.strip("/").split("/") if p]
+
+    def _dispatch(self, method: str) -> None:
+        parts = self._parts()
+        try:
+            if parts[:1] == ["api"]:
+                self._api(method, parts[1:])
+            elif method == "GET":
+                self._static(parts)
+            else:
+                self._error(HTTPStatus.METHOD_NOT_ALLOWED, "Method not allowed")
+        except CommandError as exc:
+            self._error(HTTPStatus.BAD_REQUEST, str(exc))
+        except ValueError as exc:
+            self._error(HTTPStatus.BAD_REQUEST, str(exc))
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception:
+            log.exception("Request failed: %s %s", method, self.path)
+            try:
+                self._error(HTTPStatus.INTERNAL_SERVER_ERROR, "Internal error")
+            except OSError:
+                pass
+
+    def do_GET(self):
+        self._dispatch("GET")
+
+    def do_POST(self):
+        self._dispatch("POST")
+
+    def do_DELETE(self):
+        self._dispatch("DELETE")
+
+    # --- static files -----------------------------------------------------
+    def _static(self, parts: list[str]) -> None:
+        rel = "/".join(parts) or "index.html"
+        path = (WEB_ROOT / rel).resolve()
+        if WEB_ROOT not in path.parents and path != WEB_ROOT or not path.is_file():
+            path = WEB_ROOT / "index.html"  # single-page app fallback
+        body = path.read_bytes()
+        ctype = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        if ctype.startswith("text/") or ctype in ("application/javascript", "image/svg+xml"):
+            ctype += "; charset=utf-8"
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(body)
+
+    # --- API --------------------------------------------------------------
+    def _api(self, method: str, p: list[str]) -> None:
+        b = self.brewery
+        if not p:
+            return self._error(404, "Unknown endpoint")
+        route = (method, p[0])
+
+        if route == ("GET", "state"):
+            with b.lock:
+                return self._send_json(b.snapshot())
+        if route == ("GET", "stream"):
+            return self._stream()
+        if route == ("GET", "history") and len(p) == 2:
+            return self._send_json({"kettle": p[1], "points": b.history_for(p[1])})
+
+        if route == ("GET", "recipes"):
+            if len(p) == 1:
+                return self._send_json(b.recipes.list())
+            r = b.recipes.get(p[1])
+            return self._send_json(r) if r else self._error(404, "Recipe not found")
+        if route == ("POST", "recipes"):
+            if len(p) == 2 and p[1] == "import":
+                text = self._body().decode("utf-8", errors="replace")
+                return self._send_json({"imported": b.import_beerxml(text)})
+            data = self._json_body()
+            overwrite = bool(data.pop("_overwrite", True))
+            return self._send_json(b.recipes.save(data, overwrite=overwrite))
+        if route == ("DELETE", "recipes") and len(p) == 2:
+            if b.session and b.session.active and b.session.recipe.get("id") == p[1]:
+                raise CommandError("This recipe is being brewed right now")
+            return self._send_json({"deleted": b.recipes.delete(p[1])})
+
+        if method == "POST":
+            data = self._json_body() if p and p[0] != "recipes" else {}
+            if p[0] == "kettles" and len(p) == 2:
+                b.kettle_command(p[1], mode=data.get("mode"), target=data.get("target"),
+                                 power=data.get("power"), pumps=data.get("pumps"))
+            elif p[0] == "switches" and len(p) == 2:
+                b.set_switch(p[1], bool(data.get("on")))
+            elif p[0] == "stop":
+                b.emergency_stop()
+            elif p[0] == "faults" and p[1:] == ["ack"]:
+                return self._send_json({"still_active": b.acknowledge_faults()})
+            elif p[0] == "session" and p[1:] == ["start"]:
+                b.start_session(str(data.get("recipe_id", "")), data.get("kettle_id"))
+            elif p[0] == "session" and len(p) == 2:
+                b.session_command(p[1])
+            elif p[0] == "settings":
+                b.update_settings(data)
+            elif p[0] == "sim" and len(p) == 2:
+                b.sim_command(p[1], dry=data.get("dry"), disconnected=data.get("disconnected"),
+                              water_c=data.get("water_c"))
+            else:
+                return self._error(404, "Unknown endpoint")
+            with b.lock:
+                return self._send_json(b.snapshot())
+
+        self._error(404, "Unknown endpoint")
+
+    def _stream(self) -> None:
+        b = self.brewery
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "keep-alive")
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
+        self.wfile.write(b"retry: 2000\n\n")
+        last_seq = -1
+        last_sent = 0.0
+        while not self.server.shutting_down:
+            with b.changed:
+                b.changed.wait_for(lambda: b.seq != last_seq or self.server.shutting_down, timeout=15)
+                if b.seq == last_seq:
+                    payload = None
+                elif time.monotonic() - last_sent < 0.9:
+                    payload = None  # at most ~1 update per second to the browser
+                else:
+                    last_seq = b.seq
+                    payload = json.dumps(b.snapshot(), ensure_ascii=False)
+            if payload is None:
+                if time.monotonic() - last_sent > 14:
+                    self.wfile.write(b": ping\n\n")
+                    self.wfile.flush()
+                    last_sent = time.monotonic()
+                else:
+                    time.sleep(0.2)
+                continue
+            self.wfile.write(f"data: {payload}\n\n".encode("utf-8"))
+            self.wfile.flush()
+            last_sent = time.monotonic()
+
+
+class BurPiServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+    shutting_down = False
+
+
+def make_server(brewery: Brewery, host: str = "0.0.0.0", port: int = 8080) -> BurPiServer:
+    handler = type("BoundHandler", (Handler,), {"brewery": brewery})
+    return BurPiServer((host, port), handler)

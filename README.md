@@ -1,2 +1,131 @@
-# BurPi
-Universal Beer brewer controller software for Raspberry Pi with touchscreen
+# BurPi 🍺
+
+**A friendly, open source brewery controller for the Raspberry Pi.**
+Retrofit any electric brewing machine (Braumeister, BIAB kettles, home-built rigs) with a
+Raspberry Pi and a touch screen, and get a modern brew-day experience: big readable numbers,
+one clear next action, hop alerts you can't miss, and safety checks running in the background.
+
+*BurPi = burp + Raspberry Pi.*
+
+![Brew day on a 1280×800 touch screen](docs/img/brew-day.png)
+
+## Why another one?
+
+CraftBeerPi showed that people want this. BurPi aims to make it feel like a finished appliance:
+
+- **Built around the brew day, not the hardware.** The main screen tells you which step you're on, what's happening and what you need to do next. Sensors and relays live in a config file.
+- **Touch-first.** Large targets, works with wet fingers, dark theme for a dim brewery, readable from across the room. Scales from the 800×480 official 7" display to a phone.
+- **Safety by default.** Sensor loss, over-temperature and "heating hard but nothing happens" (dry fire, broken element, tripped breaker) lock the heaters until you acknowledge. Restarts never resume heating on their own. A systemd watchdog plus a post-stop script force every output off if the process dies.
+- **A simulator built in.** Run a whole brew day at 60× speed on your laptop, inject faults, tune PID values, and develop the UI without a Pi or a drop of water.
+- **Zero dependencies.** Python standard library only (plus `gpiozero`/`spidev`, which ship with Raspberry Pi OS). No build step for the UI. Easy to hack on.
+
+## Status
+
+`v0.1` — first working version. Single-vessel breweries: one kettle, any number of heating elements and pumps.
+
+| | |
+|---|---|
+| ✅ | Step programs: heat, rest, action prompts, boil with hop alerts, cooling |
+| ✅ | PID with ramp band (full power until close, then gentle hold, ~0.3 °C overshoot in simulation) |
+| ✅ | Time-proportional SSR control, multiple elements per kettle |
+| ✅ | Pump pauses during rests (like the original Braumeister controller) |
+| ✅ | BeerXML import (Brewfather, BeerSmith, Brewer's Friend, …) and an on-screen recipe editor |
+| ✅ | Live UI over Server-Sent Events, Norwegian and English |
+| ✅ | Session recovery after restart, CSV logs of every brew |
+| ✅ | Drivers: MAX31865 (PT100/PT1000), DS18B20, GPIO relays/SSRs, simulator |
+| 🔜 | PID autotune, fermentation control, multi-vessel (HERMS/RIMS), notifications to phone, Brewfather sync |
+
+## Try it in 30 seconds (no hardware)
+
+```bash
+git clone https://github.com/<you>/burpi && cd burpi
+python3 -m burpi --sim --speed 30
+```
+
+Open <http://localhost:8080>. `--speed 30` runs the simulated brewery 30× faster than real time.
+Requires Python 3.11+.
+
+## Install on a Raspberry Pi
+
+```bash
+sudo ./deploy/install.sh config/braumeister-plus-50.toml
+```
+
+Then see [docs/install.md](docs/install.md) for kiosk mode (full-screen Chromium on the touch display)
+and [docs/hardware.md](docs/hardware.md) for wiring.
+
+> ⚠️ **Mains electricity kills.** A 50 L brewery draws 3+ kW at 230 V. Have the power side
+> built or checked by a qualified electrician, always use an RCD (jordfeilbryter), and keep a
+> hardware thermal cut-out in series with the elements. BurPi's software checks are a second
+> line of defence, not the first.
+
+## Machine profiles
+
+Everything about your hardware lives in one TOML file in `config/`:
+
+- [`braumeister-plus-50.toml`](config/braumeister-plus-50.toml) — Speidel Braumeister PLUS 50 L (2 elements, 2 pumps, PT1000)
+- [`generic-biab.toml`](config/generic-biab.toml) — one element, one pump, one DS18B20
+
+A profile lists `sensors`, `actors` (heaters, pumps, other switches) and `kettles` that tie them
+together, plus PID values and safety limits. Copy the closest one and edit it.
+
+## Adding hardware support
+
+A driver is a small class in `burpi/hal/`:
+
+```python
+from burpi.hal.base import Sensor
+
+class MySensor(Sensor):
+    def read(self) -> float | None:   # °C, or None if there's no valid reading
+        ...
+```
+
+Register it in `SENSOR_DRIVERS` or `ACTOR_DRIVERS` in `burpi/hal/__init__.py`, and it can be used
+from any profile with `driver = "my_sensor"`. Heaters implement `_apply(percent)`, switches
+implement `_apply(on)`.
+
+## Recipes
+
+Recipes are JSON files with a list of steps:
+
+| type | fields | what happens |
+|---|---|---|
+| `heat` | `target` | heat to target, continue automatically |
+| `rest` | `target`, `minutes` | heat to target, then hold; timer starts when target is reached |
+| `action` | `message`, optional `target` | ask the brewer to do something; waits for **Done** |
+| `boil` | `minutes`, `power`, `hops[]` | bring to a boil, boil at `power` %, alert for each hop (`minutes` before end) |
+| `cool` | `target` | heaters off, continue when at or below target |
+
+Every step can set `pumps: true/false`. See [`recipes/`](recipes/) for examples.
+
+## API
+
+Everything the UI does goes through a small JSON API, so other tools can use it too:
+
+| | |
+|---|---|
+| `GET /api/state` | full state snapshot |
+| `GET /api/stream` | the same snapshot as Server-Sent Events, ~1/s |
+| `GET /api/history/<kettle>` | temperature history `[process_s, temp, target, power%]` |
+| `POST /api/kettles/<id>` | `{"mode": "auto", "target": 66}`, `{"mode": "power", "power": 80}`, `{"pumps": true}` |
+| `POST /api/switches/<id>` | `{"on": true}` |
+| `POST /api/session/start` | `{"recipe_id": "..."}` |
+| `POST /api/session/<action>` | `pause`, `resume`, `next`, `confirm`, `stop`, `clear` |
+| `POST /api/stop` | emergency stop: everything off |
+| `POST /api/faults/ack` | acknowledge safety faults |
+| `GET/POST/DELETE /api/recipes[/<id>]` | list, read, save, delete |
+| `POST /api/recipes/import` | BeerXML in the request body |
+
+## Development
+
+```bash
+python3 -m pytest          # control, safety, sessions, BeerXML, HTTP API
+python3 -m burpi --sim --speed 60 -v
+```
+
+The UI is plain HTML/CSS/JS modules in `web/` — edit and reload, no build step.
+
+## License
+
+MIT. Contributions welcome: drivers for more machines, translations, and brew-day ideas.

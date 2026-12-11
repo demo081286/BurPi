@@ -1,0 +1,73 @@
+{
+  "id": "norsk-pale-ale",
+  "name": "Norsk Pale Ale",
+  "style": "American Pale Ale",
+  "batch_l": 50,
+  "notes": "Enkel infusjon.",
+  "steps": [
+    {
+      "type": "heat",
+      "name": "Oppvarming til innmesking",
+      "target": 64,
+      "pumps": true
+    },
+    {
+      "type": "action",
+      "name": "Innmesking",
+      "message": "Sett i maltrøret og rør inn malten.",
+      "target": 64,
+      "pumps": false
+    },
+    {
+      "type": "rest",
+      "name": "Mesking",
+      "target": 66,
+      "minutes": 60,
+      "pumps": true
+    },
+    {
+      "type": "rest",
+      "name": "Utmesking",
+      "target": 78,
+      "minutes": 10,
+      "pumps": true
+    },
+    {
+      "type": "action",
+      "name": "Løft maltrøret",
+      "message": "Løft maltrøret og la det renne av.",
+      "target": 78,
+      "pumps": false
+    },
+    {
+      "type": "boil",
+      "name": "Kok",
+      "minutes": 60,
+      "power": 85,
+      "pumps": false,
+      "hops": [
+        {
+          "name": "Magnum",
+          "amount": "40 g",
+          "minutes": 60
+        },
+        {
+          "name": "Cascade",
+          "amount": "100 g",
+          "minutes": 10
+        },
+        {
+          "name": "Citra",
+          "amount": "100 g",
+          "minutes": 0
+        }
+      ]
+    },
+    {
+      "type": "cool",
+      "name": "Kjøling",
+      "target": 20,
+      "pumps": false
+    }
+  ]
+}

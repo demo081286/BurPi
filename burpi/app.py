@@ -1,0 +1,396 @@
+"""The brewery: wires hardware, kettles, safety and the brew session together and runs the control loop."""
+
+from __future__ import annotations
+
+import csv
+import json
+import logging
+import math
+import os
+import shutil
+import socket
+import threading
+import time
+from collections import deque
+from pathlib import Path
+
+from . import __version__
+from .brew.beerxml import parse_beerxml
+from .brew.recipe import RecipeStore
+from .brew.session import Session
+from .config import Settings
+from .control.kettle import Kettle
+from .hal import build_hardware
+from .safety import Safety
+
+log = logging.getLogger(__name__)
+
+REPO_RECIPES = Path(__file__).resolve().parent.parent / "recipes"
+
+
+class CommandError(Exception):
+    """A user command that can't be carried out; the message is shown in the UI."""
+
+
+def _sd_notify(msg: str) -> None:
+    """Tell systemd we're alive (WatchdogSec in the unit). No-op outside systemd."""
+    addr = os.environ.get("NOTIFY_SOCKET")
+    if not addr:
+        return
+    if addr.startswith("@"):
+        addr = "\0" + addr[1:]
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
+            s.connect(addr)
+            s.sendall(msg.encode())
+    except OSError:
+        pass
+
+
+class Brewery:
+    TICK_REAL_S = 0.5
+    HISTORY_EVERY_S = 5.0
+    LOG_EVERY_S = 10.0
+
+    def __init__(self, config: dict, simulate: bool = False, speed: float = 1.0,
+                 data_dir: str | Path | None = None):
+        self.config = config
+        self.simulate = simulate
+        self.speed = max(1.0, float(speed)) if simulate else 1.0
+        bcfg = config.get("burpi", {})
+        self.name = bcfg.get("name", "BurPi")
+        self.data_dir = Path(data_dir or bcfg.get("data_dir", "data")).resolve()
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        self.settings = Settings(self.data_dir / "settings.json")
+        self.language = self.settings.get("language", bcfg.get("language", "en"))
+
+        self.lock = threading.RLock()
+        self.changed = threading.Condition(self.lock)
+        self.seq = 0
+
+        self.hw = build_hardware(config, simulate)
+        self.kettles: dict[str, Kettle] = {}
+        for kc in config["kettles"]:
+            k = Kettle(kc, self.hw.sensors[kc["sensor"]],
+                       [self.hw.heaters[h] for h in kc.get("heaters", [])],
+                       [self.hw.switches[p] for p in kc.get("pumps", [])])
+            gains = self.settings.get("pid", {}).get(k.id)
+            if gains:
+                k.pid.set_gains(gains["kp"], gains["ki"], gains["kd"])
+            self.kettles[k.id] = k
+        self.main_kettle = next(iter(self.kettles.values()))
+
+        self.safety = Safety(config.get("safety"))
+        self.safety.on_fault = lambda f: self._emit("fault", code=f.code, kettle=f.kettle, **f.params)
+
+        self.events: deque = deque(maxlen=60)
+        self._event_id = 0
+        self.process_s = 0.0
+        self.history: dict[str, deque] = {k: deque(maxlen=int(6 * 3600 / self.HISTORY_EVERY_S))
+                                          for k in self.kettles}
+        self._next_history = 0.0
+        self._next_log = 0.0
+        self._log_path: Path | None = None
+
+        self.recipes = RecipeStore(self.data_dir / "recipes")
+        if not self.recipes.list() and REPO_RECIPES.is_dir():
+            for p in REPO_RECIPES.glob("*.json"):
+                shutil.copy(p, self.recipes.folder / p.name)
+
+        self.session: Session | None = None
+        self._session_path = self.data_dir / "session.json"
+        self._restore_session()
+        self._last_persist = 0.0
+
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    # --- lifecycle -------------------------------------------------------
+    def start(self) -> None:
+        self._thread = threading.Thread(target=self._loop, name="control-loop", daemon=True)
+        self._thread.start()
+        _sd_notify("READY=1")
+
+    def close(self) -> None:
+        self._stop.set()
+        if self._thread:
+            self._thread.join(timeout=3)
+        with self.lock:
+            for k in self.kettles.values():
+                k.all_off()
+            self._persist_session(force=True)
+            self.hw.close()
+
+    def _loop(self) -> None:
+        next_t = time.monotonic()
+        while not self._stop.is_set():
+            dt_total = self.TICK_REAL_S * self.speed
+            n = max(1, math.ceil(dt_total / 1.0))
+            with self.lock:
+                try:
+                    for _ in range(n):
+                        self.tick(dt_total / n)
+                except Exception:
+                    log.exception("Control loop error; heaters forced off")
+                    for k in self.kettles.values():
+                        for h in k.heaters:
+                            h.set_power(0)
+                    self._emit("fault", code="controller_error", kettle="")
+                self.seq += 1
+                self.changed.notify_all()
+                if time.monotonic() - self._last_persist > 5:
+                    self._persist_session()
+            _sd_notify("WATCHDOG=1")
+            next_t += self.TICK_REAL_S
+            delay = next_t - time.monotonic()
+            if delay < -1:
+                next_t = time.monotonic()
+                delay = 0
+            self._stop.wait(max(0.0, delay))
+
+    def tick(self, dt: float) -> None:
+        """One control step of ``dt`` process seconds. Public so tests can drive time."""
+        if self.hw.world:
+            self.hw.world.step(dt)
+        for k in self.kettles.values():
+            k.read()
+            self.safety.check(k, dt)
+        if self.session and self.session.state == "running":
+            self.session.tick(dt, self.kettles[self.session.kettle_id])
+        for k in self.kettles.values():
+            k.control(dt)
+        self.process_s += dt
+        if self.process_s >= self._next_history:
+            self._next_history = self.process_s + self.HISTORY_EVERY_S
+            for k in self.kettles.values():
+                self.history[k.id].append(self._history_point(k))
+        if self.session and self.session.active and self.process_s >= self._next_log:
+            self._next_log = self.process_s + self.LOG_EVERY_S
+            self._write_log_row()
+
+    def _history_point(self, k: Kettle) -> list:
+        return [round(self.process_s, 1),
+                None if k.temp is None else round(k.temp, 2),
+                k.target if k.mode == "auto" else None,
+                round(k.output, 1)]
+
+    # --- events ----------------------------------------------------------
+    def _emit(self, type_: str, **data) -> None:
+        self._event_id += 1
+        self.events.append({"id": self._event_id, "type": type_, "time": time.time(), **data})
+        log.info("event %s %s", type_, data)
+
+    # --- session persistence & logging ----------------------------------
+    def _persist_session(self, force: bool = False) -> None:
+        self._last_persist = time.monotonic()
+        try:
+            if self.session and self.session.active:
+                tmp = self._session_path.with_suffix(".tmp")
+                tmp.write_text(json.dumps(self.session.to_dict()), encoding="utf-8")
+                tmp.replace(self._session_path)
+            elif self._session_path.exists():
+                self._session_path.unlink()
+        except OSError:
+            log.exception("Could not save session state")
+
+    def _restore_session(self) -> None:
+        if not self._session_path.exists():
+            return
+        try:
+            d = json.loads(self._session_path.read_text(encoding="utf-8"))
+            s = Session.from_dict(d, self._emit)
+            if s.active and s.kettle_id in self.kettles:
+                # Never resume heating on its own after a restart: wait for the brewer.
+                s.state = "paused"
+                s.recovered = True
+                self.session = s
+                self._emit("session_recovered", name=s.recipe["name"])
+        except Exception:
+            log.exception("Could not restore previous session")
+
+    def _write_log_row(self) -> None:
+        s = self.session
+        k = self.kettles[s.kettle_id]
+        if self._log_path is None:
+            logs = self.data_dir / "logs"
+            logs.mkdir(exist_ok=True)
+            stamp = time.strftime("%Y%m%d-%H%M", time.localtime(s.started_at))
+            self._log_path = logs / f"{stamp}-{s.recipe.get('id', 'brew')}.csv"
+        new = not self._log_path.exists()
+        with self._log_path.open("a", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            if new:
+                w.writerow(["time", "process_s", "temp_c", "target_c", "power_pct", "step", "phase"])
+            step = s.step["name"] if s.step else ""
+            w.writerow([time.strftime("%Y-%m-%dT%H:%M:%S"), round(self.process_s),
+                        k.temp if k.temp is None else round(k.temp, 2),
+                        k.target if k.mode == "auto" else "", round(k.output, 1), step, s.phase])
+
+    # --- snapshot --------------------------------------------------------
+    def snapshot(self) -> dict:
+        kettle_pumps = {p.id for k in self.kettles.values() for p in k.pumps}
+        return {
+            "version": __version__,
+            "seq": self.seq,
+            "name": self.name,
+            "simulate": self.simulate,
+            "speed": self.speed,
+            "language": self.language,
+            "time": time.time(),
+            "process_s": round(self.process_s, 1),
+            "kettles": [k.snapshot() for k in self.kettles.values()],
+            "switches": [{"id": s.id, "name": s.name, "kind": s.kind, "on": s.is_on,
+                          "kettle_pump": s.id in kettle_pumps}
+                         for s in self.hw.switches.values()],
+            "sensors": [{"id": s.id, "name": s.name, "driver": type(s).__name__}
+                        for s in self.hw.sensors.values()],
+            "session": self.session.snapshot() if self.session else None,
+            "faults": self.safety.snapshot(),
+            "events": list(self.events)[-20:],
+            "sim": ({kid: {"dry": sk.dry, "disconnected": sk.sensor_disconnected,
+                           "water_c": round(sk.water_c, 2)}
+                     for kid, sk in self.hw.world.kettles.items()} if self.hw.world else None),
+        }
+
+    def history_for(self, kettle_id: str) -> list:
+        with self.lock:
+            if kettle_id not in self.history:
+                raise CommandError(f"Unknown kettle '{kettle_id}'")
+            return list(self.history[kettle_id])
+
+    # --- commands --------------------------------------------------------
+    def _kettle(self, kid: str) -> Kettle:
+        k = self.kettles.get(kid)
+        if k is None:
+            raise CommandError(f"Unknown kettle '{kid}'")
+        return k
+
+    def _manual_override(self, kettle: Kettle) -> None:
+        if self.session and self.session.state == "running" and self.session.kettle_id == kettle.id:
+            self.session.pause(kettle)
+            self._emit("manual_override")
+
+    def kettle_command(self, kid: str, mode: str | None = None, target: float | None = None,
+                       power: float | None = None, pumps: bool | None = None) -> None:
+        with self.lock:
+            k = self._kettle(kid)
+            self._manual_override(k)
+            if mode == "off":
+                k.set_off()
+            elif mode == "auto" or (mode is None and target is not None):
+                if target is None:
+                    target = k.target if k.target is not None else (k.temp or 20.0)
+                if not 0 <= float(target) <= 100:
+                    raise CommandError("Target must be between 0 and 100 °C")
+                k.set_auto(float(target))
+            elif mode == "power" or (mode is None and power is not None):
+                k.set_power(k.manual_power if power is None else float(power))
+            elif mode is not None:
+                raise CommandError(f"Unknown mode '{mode}'")
+            if pumps is not None:
+                k.force_pumps(bool(pumps))
+                k.pump_cycle_enabled = False
+
+    def set_switch(self, sid: str, on: bool) -> None:
+        with self.lock:
+            sw = self.hw.switches.get(sid)
+            if sw is None:
+                raise CommandError(f"Unknown actor '{sid}'")
+            sw.set(on)
+
+    def emergency_stop(self) -> None:
+        with self.lock:
+            if self.session and self.session.active:
+                self.session.stop(self.kettles[self.session.kettle_id])
+            for k in self.kettles.values():
+                k.all_off()
+            for s in self.hw.switches.values():
+                s.set(False)
+            self._emit("emergency_stop")
+            self._persist_session(force=True)
+
+    def acknowledge_faults(self) -> list[str]:
+        with self.lock:
+            return self.safety.acknowledge()
+
+    def start_session(self, recipe_id: str, kettle_id: str | None = None) -> None:
+        with self.lock:
+            if self.session and self.session.active:
+                raise CommandError("A brew is already running. Stop it first.")
+            recipe = self.recipes.get(recipe_id)
+            if recipe is None:
+                raise CommandError(f"Unknown recipe '{recipe_id}'")
+            kid = kettle_id or self.main_kettle.id
+            self._kettle(kid)
+            self.session = Session(recipe, kid, self._emit)
+            self._log_path = None
+            self._next_log = self.process_s
+            self._emit("session_started", name=recipe["name"])
+            self._persist_session(force=True)
+
+    def session_command(self, action: str) -> None:
+        with self.lock:
+            s = self.session
+            if not s or not s.active:
+                if action == "clear":
+                    self.session = None
+                    self._persist_session(force=True)
+                    return
+                raise CommandError("No brew is running")
+            k = self.kettles[s.kettle_id]
+            if action == "pause":
+                s.pause(k)
+            elif action == "resume":
+                s.resume()
+            elif action == "next":
+                s.next(k)
+            elif action == "confirm":
+                if not s.confirm(k):
+                    raise CommandError("This step doesn't need confirming")
+            elif action == "stop":
+                s.stop(k)
+            else:
+                raise CommandError(f"Unknown action '{action}'")
+            self._persist_session(force=True)
+
+    def import_beerxml(self, xml_text: str) -> list[dict]:
+        imported = []
+        for r in parse_beerxml(xml_text, lang=self.language):
+            imported.append(self.recipes.save(r, overwrite=False))
+        return imported
+
+    def update_settings(self, data: dict) -> None:
+        with self.lock:
+            if "language" in data:
+                if data["language"] not in ("nb", "en"):
+                    raise CommandError("Language must be 'nb' or 'en'")
+                self.language = data["language"]
+                self.settings.set("language", self.language)
+            if "pid" in data:
+                saved = self.settings.get("pid", {})
+                for kid, g in data["pid"].items():
+                    k = self._kettle(kid)
+                    try:
+                        kp, ki, kd = float(g["kp"]), float(g["ki"]), float(g["kd"])
+                    except (KeyError, TypeError, ValueError):
+                        raise CommandError("PID values must be numbers") from None
+                    if min(kp, ki, kd) < 0:
+                        raise CommandError("PID values can't be negative")
+                    k.pid.set_gains(kp, ki, kd)
+                    saved[kid] = {"kp": kp, "ki": ki, "kd": kd}
+                self.settings.set("pid", saved)
+
+    def sim_command(self, kid: str, dry: bool | None = None, disconnected: bool | None = None,
+                    water_c: float | None = None) -> None:
+        with self.lock:
+            if not self.hw.world:
+                raise CommandError("Not running in simulator mode")
+            sk = self.hw.world.kettles.get(kid)
+            if sk is None:
+                raise CommandError(f"Unknown kettle '{kid}'")
+            if dry is not None:
+                sk.dry = bool(dry)
+            if disconnected is not None:
+                sk.sensor_disconnected = bool(disconnected)
+            if water_c is not None:
+                sk.water_c = sk.sensor_c = float(water_c)

@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0e1014">
+<title>BurPi</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M8 9h13v15a4 4 0 0 1-4 4h-5a4 4 0 0 1-4-4z" fill="var(--amber)"/><path d="M21 12h2.5a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3H21" fill="none" stroke="var(--amber)" stroke-width="2.4"/><circle cx="10" cy="7" r="3" fill="#fff6e6"/><circle cx="15" cy="5.5" r="3.4" fill="#fff6e6"/><circle cx="19.5" cy="7.2" r="2.6" fill="#fff6e6"/><circle cx="12.5" cy="15" r="1.1" fill="#fff6e6" opacity=".7"/><circle cx="16.5" cy="20" r="1.4" fill="#fff6e6" opacity=".6"/></svg>
+      <span class="brand-name">BurPi</span>
+      <span id="sim-badge" class="badge" hidden></span>
+    </div>
+    <div id="top-title" class="top-title"></div>
+    <div class="top-right">
+      <span id="conn" class="conn" title=""></span>
+      <span id="clock" class="clock"></span>
+      <button id="estop" class="estop" data-t="stop_all"></button>
+    </div>
+  </header>
+
+  <div id="fault" class="fault" hidden>
+    <svg viewBox="0 0 24 24" class="fault-icon"><path d="M12 3 2 21h20L12 3zm0 6v6m0 3v.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div class="fault-text"><strong data-t="fault_title"></strong><span id="fault-msg"></span></div>
+    <button id="fault-ack" class="btn btn-light" data-t="acknowledge"></button>
+  </div>
+
+  <main id="views">
+    <!-- BREW -->
+    <section id="view-brew" class="view">
+      <div class="brew-grid">
+        <div class="gauge-col" id="brew-gauge"></div>
+        <div class="step-col">
+          <div id="idle-panel" class="card idle" hidden>
+            <h1 data-t="ready_title"></h1>
+            <p class="muted" data-t="ready_text"></p>
+            <div id="quick-recipes" class="quick-recipes"></div>
+            <div class="row gap">
+              <button class="btn btn-ghost" data-goto="recipes" data-t="all_recipes"></button>
+              <button class="btn btn-ghost" data-goto="manual" data-t="manual_control"></button>
+            </div>
+          </div>
+
+          <div id="done-panel" class="card idle" hidden>
+            <div class="done-icon">🍺</div>
+            <h1 id="done-title"></h1>
+            <p class="muted" id="done-text"></p>
+            <button id="done-new" class="btn btn-primary btn-lg" data-t="new_brew"></button>
+          </div>
+
+          <div id="step-panel" class="card step" hidden>
+            <div class="step-head">
+              <span id="step-count" class="eyebrow"></span>
+              <span id="step-total" class="eyebrow muted"></span>
+            </div>
+            <h1 id="step-name" class="step-name"></h1>
+            <div id="step-phase" class="phase"></div>
+            <div id="step-paused" class="notice" hidden></div>
+
+            <div id="step-timer-wrap" class="timer-wrap">
+              <div id="step-timer" class="timer"></div>
+              <div class="progress"><div id="step-progress" class="progress-fill"></div></div>
+            </div>
+
+            <div id="step-action" class="action-box" hidden>
+              <div class="eyebrow" data-t="action_needed"></div>
+              <p id="step-message"></p>
+              <button id="btn-confirm" class="btn btn-primary btn-xl" data-t="done"></button>
+            </div>
+
+            <div id="step-hop" class="hop-box" hidden>
+              <div class="eyebrow" data-t="next_hop"></div>
+              <div class="hop-line"><strong id="hop-name"></strong><span id="hop-amount"></span><span id="hop-in" class="hop-in"></span></div>
+            </div>
+
+            <div class="step-buttons">
+              <button id="btn-pause" class="btn btn-secondary"></button>
+              <button id="btn-next" class="btn btn-ghost" data-t="next_step"></button>
+              <button id="btn-stopbrew" class="btn btn-ghost btn-danger-text" data-t="stop_brew"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="timeline" class="timeline" hidden></div>
+      <div class="chart-card" id="chart-card">
+        <canvas id="chart"></canvas>
+      </div>
+    </section>
+
+    <!-- MANUAL -->
+    <section id="view-manual" class="view" hidden>
+      <div class="brew-grid">
+        <div class="gauge-col" id="manual-gauge"></div>
+        <div class="step-col">
+          <div class="card">
+            <div id="manual-note" class="notice" hidden data-t="manual_session_note"></div>
+            <div class="segmented" id="mode-seg">
+              <button data-mode="off" data-t="mode_off"></button>
+              <button data-mode="auto" data-t="mode_auto"></button>
+              <button data-mode="power" data-t="mode_power"></button>
+            </div>
+            <div id="auto-ctrl" class="ctrl">
+              <div class="stepper">
+                <button data-dt="-1">−1</button><button data-dt="-0.5">−½</button>
+                <div class="stepper-val"><span id="target-val"></span><small>°C</small></div>
+                <button data-dt="0.5">+½</button><button data-dt="1">+1</button>
+              </div>
+              <div class="presets" id="temp-presets"></div>
+            </div>
+            <div id="power-ctrl" class="ctrl" hidden>
+              <div class="power-val"><span id="power-val"></span><small>%</small></div>
+              <input id="power-slider" type="range" min="0" max="100" step="5">
+              <div class="presets" id="power-presets"></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="eyebrow" data-t="pumps"></div>
+            <div id="pump-tiles" class="tiles"></div>
+            <div id="other-outputs" hidden>
+              <div class="eyebrow" data-t="other_outputs"></div>
+              <div id="switch-tiles" class="tiles"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RECIPES -->
+    <section id="view-recipes" class="view scroll" hidden>
+      <div class="page-head">
+        <h1 data-t="recipes_title"></h1>
+        <div class="row gap">
+          <label class="btn btn-ghost"><span data-t="import_beerxml"></span><input id="import-file" type="file" accept=".xml,.beerxml,text/xml" hidden></label>
+          <button id="btn-new-recipe" class="btn btn-primary" data-t="new_recipe"></button>
+        </div>
+      </div>
+      <div id="recipe-list" class="recipe-list"></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="view-settings" class="view scroll" hidden>
+      <div class="page-head"><h1 data-t="settings_title"></h1></div>
+      <div class="settings-grid">
+        <div class="card">
+          <div class="eyebrow" data-t="language"></div>
+          <div class="segmented" id="lang-seg">
+            <button data-lang="nb">Norsk</button>
+            <button data-lang="en">English</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="eyebrow" data-t="machine"></div>
+          <div id="machine-info"></div>
+        </div>
+        <div class="card">
+          <div class="eyebrow" data-t="pid_title"></div>
+          <p class="muted small" data-t="pid_help"></p>
+          <div id="pid-form"></div>
+        </div>
+        <div class="card" id="sim-card" hidden>
+          <div class="eyebrow" data-t="sim_title"></div>
+          <p class="muted small" data-t="sim_help"></p>
+          <div id="sim-controls"></div>
+        </div>
+        <div class="card">
+          <div class="eyebrow" data-t="about"></div>
+          <p class="small muted"><span data-t="version"></span> <span id="version"></span> · MIT · github.com/burpi</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabbar">
+    <button data-view="brew"><svg viewBox="0 0 24 24"><path d="M6 6h10v12a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3zM16 9h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2M7 3.5c1 .8 2 .8 3 0s2-.8 3 0" /></svg><span data-t="tab_brew"></span></button>
+    <button data-view="manual"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span data-t="tab_manual"></span></button>
+    <button data-view="recipes"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/></svg><span data-t="tab_recipes"></span></button>
+    <button data-view="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span data-t="tab_settings"></span></button>
+  </nav>
+
+  <div id="toasts" class="toasts"></div>
+  <div id="alert" class="alert" hidden>
+    <div class="alert-card">
+      <div id="alert-eyebrow" class="eyebrow"></div>
+      <h2 id="alert-title"></h2>
+      <p id="alert-text" class="muted"></p>
+      <button id="alert-ok" class="btn btn-primary btn-xl" data-t="ok"></button>
+    </div>
+  </div>
+  <div id="dialog" class="dialog" hidden>
+    <div class="dialog-card">
+      <h2 id="dialog-title"></h2>
+      <p id="dialog-text" class="muted"></p>
+      <div class="row gap end">
+        <button id="dialog-cancel" class="btn btn-ghost" data-t="cancel"></button>
+        <button id="dialog-ok" class="btn btn-primary" data-t="confirm"></button>
+      </div>
+    </div>
+  </div>
+  <div id="editor" class="editor" hidden></div>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
