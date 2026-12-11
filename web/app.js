@@ -38,7 +38,7 @@ const duration = (s) => {
 };
 
 async function api(path, body, method) {
-  const opts = { method: method || (body !== undefined ? "POST" : "GET"), headers: {} };
+  const opts = { method: method || (body !== undefined ? "POST" : "GET"), headers: { "X-BurPi": "1" } };
   if (body !== undefined) {
     if (typeof body === "string") opts.body = body;
     else { opts.body = JSON.stringify(body); opts.headers["Content-Type"] = "application/json"; }

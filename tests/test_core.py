@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from burpi.access import AccessPolicy
 from burpi.app import Brewery, CommandError
 from burpi.brew.beerxml import parse_beerxml
 from burpi.brew.recipe import validate_recipe
@@ -160,7 +161,7 @@ def test_http_api(brewery):
     def call(path, body=None, method=None):
         data = None if body is None else json.dumps(body).encode()
         req = urllib.request.Request(base + path, data=data, method=method or ("POST" if data else "GET"),
-                                     headers={"Content-Type": "application/json"})
+                                     headers={"Content-Type": "application/json", "X-BurPi": "1"})
         try:
             with urllib.request.urlopen(req, timeout=5) as r:
                 return r.status, json.loads(r.read())
@@ -195,3 +196,59 @@ def test_unknown_commands(brewery):
         brewery.session_command("pause")
     with pytest.raises(CommandError):
         brewery.kettle_command("nope", mode="off")
+
+
+def test_access_policy():
+    a = AccessPolicy({"allowed_networks": ["100.64.0.0/10"], "allowed_hosts": ["brygg.hjemme"]})
+    for ip in ("127.0.0.1", "192.168.1.20", "10.0.0.5", "172.20.1.1", "fe80::1", "fd12::3",
+               "::ffff:192.168.1.20", "100.101.102.103"):
+        assert a.client_allowed(ip), ip
+    for ip in ("8.8.8.8", "2a00:1450::1", "0.0.0.0", "garbage"):
+        assert not a.client_allowed(ip), ip
+    for host in ("192.168.1.50:8080", "[fe80::1]:8080", "localhost:8080", "burpi.local:8080",
+                 "brygg.hjemme", "pi.home.arpa", None):
+        assert a.host_allowed(host), host
+    for host in ("evil.example.com", "burpi.local.evil.com:8080"):
+        assert not a.host_allowed(host), host
+    ok = {"Host": "192.168.1.50:8080", "X-BurPi": "1", "Origin": "http://192.168.1.50:8080"}
+    assert a.check("POST", "192.168.1.20", ok) is None
+    assert a.check("GET", "192.168.1.20", {"Host": "192.168.1.50:8080"}) is None
+    no_header = {k: v for k, v in ok.items() if k != "X-BurPi"}
+    assert "header" in a.check("POST", "192.168.1.20", no_header)
+    assert "Cross-site" in a.check("POST", "192.168.1.20", {**ok, "Origin": "http://evil.example.com"})
+    assert "Cross-site" in a.check("DELETE", "192.168.1.20", {**ok, "Origin": "null"})
+    assert "local network" in a.check("GET", "8.8.8.8", ok)
+
+
+def test_http_refuses_cross_site_and_rebinding(brewery):
+    server = make_server(brewery, "127.0.0.1", 0)
+    port = server.server_address[1]
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{port}"
+
+    def post(headers, path="/api/kettles/main", body=b'{"mode": "power", "power": 100}'):
+        req = urllib.request.Request(base + path, data=body, method="POST", headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status
+        except urllib.error.HTTPError as e:
+            return e.code
+
+    try:
+        # What a malicious web page can make a browser send: a "simple" text/plain POST.
+        assert post({"Content-Type": "text/plain", "Origin": "http://evil.example.com"}) == 403
+        assert post({"Content-Type": "text/plain"}) == 403
+        # DNS rebinding: same origin from the browser's view, but a foreign Host name.
+        assert post({"X-BurPi": "1", "Host": "evil.example.com"}) == 403
+        req = urllib.request.Request(base + "/api/state", headers={"Host": "evil.example.com"})
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(req, timeout=5)
+        assert e.value.code == 403
+        assert brewery.main_kettle.mode == "off"
+        # The BurPi UI itself (same origin, with the header) works.
+        assert post({"X-BurPi": "1", "Origin": base, "Content-Type": "application/json"}) == 200
+        assert brewery.main_kettle.mode == "power"
+    finally:
+        server.shutting_down = True
+        server.shutdown()
+        server.server_close()
