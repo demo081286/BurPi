@@ -13,6 +13,10 @@ jobs:
         python: ["3.11", "3.13"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Test the PR's own commit. GitHub's generated merge ref (refs/pull/N/merge)
+          # could not be fetched in this repository ("couldn't find remote ref").
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
