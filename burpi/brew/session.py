@@ -189,7 +189,7 @@ class Session:
         s = self.step
         return {
             "recipe": {"id": self.recipe.get("id"), "name": self.recipe["name"],
-                       "style": self.recipe.get("style", "")},
+                       "style": self.recipe.get("style", ""), "source": self.recipe.get("source")},
             "steps": self.steps,
             "state": self.state,
             "index": self.index,

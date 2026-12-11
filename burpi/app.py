@@ -18,6 +18,7 @@ from . import __version__
 from .brew.beerxml import parse_beerxml
 from .brew.recipe import RecipeStore
 from .brew.session import Session
+from .brewfather.service import BrewfatherService
 from .config import Settings
 from .control.kettle import Kettle
 from .hal import build_hardware
@@ -99,6 +100,9 @@ class Brewery:
                 shutil.copy(p, self.recipes.folder / p.name)
 
         self.updater = Updater(config.get("update"), self.data_dir)
+        self.brewfather = BrewfatherService(self.settings, self.recipes, lambda: self.language,
+                                            sample=self.stream_sample, simulate=simulate,
+                                            device_name=self.name)
 
         self.session: Session | None = None
         self._session_path = self.data_dir / "session.json"
@@ -112,10 +116,12 @@ class Brewery:
     def start(self) -> None:
         self._thread = threading.Thread(target=self._loop, name="control-loop", daemon=True)
         self._thread.start()
+        self.brewfather.start()
         _sd_notify("READY=1")
 
     def close(self) -> None:
         self._stop.set()
+        self.brewfather.close()
         if self._thread:
             self._thread.join(timeout=3)
         with self.lock:
@@ -179,6 +185,8 @@ class Brewery:
 
     # --- events ----------------------------------------------------------
     def _emit(self, type_: str, **data) -> None:
+        if type_ == "session_done" and self.session:
+            self.brewfather.on_session_event("done", self.session.recipe)
         self._event_id += 1
         self.events.append({"id": self._event_id, "type": type_, "time": time.time(), **data})
         log.info("event %s %s", type_, data)
@@ -228,6 +236,23 @@ class Brewery:
             w.writerow([time.strftime("%Y-%m-%dT%H:%M:%S"), round(self.process_s),
                         k.temp if k.temp is None else round(k.temp, 2),
                         k.target if k.mode == "auto" else "", round(k.output, 1), step, s.phase])
+
+    def stream_sample(self) -> dict | None:
+        """One reading for the Brewfather Custom Stream (called from its worker thread)."""
+        with self.lock:
+            s = self.session
+            k = self.kettles[s.kettle_id] if s and s.active else self.main_kettle
+            if k.temp is None:
+                return None
+            sample = {"temp": round(k.temp, 2), "_brewing": bool(s and s.active),
+                      "device_state": "heating" if k.output > 0 else ("on" if k.mode != "off" else "off")}
+            if k.mode == "auto" and k.target is not None:
+                sample["temp_target"] = k.target
+            if s and s.active:
+                sample["beer"] = s.recipe.get("name", "")[:60]
+                if s.step:
+                    sample["comment"] = s.step["name"][:60]
+            return sample
 
     # --- snapshot --------------------------------------------------------
     def snapshot(self) -> dict:
@@ -329,6 +354,7 @@ class Brewery:
             self._log_path = None
             self._next_log = self.process_s
             self._emit("session_started", name=recipe["name"])
+            self.brewfather.on_session_event("started", recipe)
             self._persist_session(force=True)
 
     def session_command(self, action: str) -> None:

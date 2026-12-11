@@ -1,0 +1,50 @@
+{
+  "_id": "Rec1abc",
+  "name": "Hazy Fjord IPA",
+  "author": "Test Brewer",
+  "type": "All Grain",
+  "style": {"name": "Hazy IPA"},
+  "batchSize": 23,
+  "boilSize": 28.5,
+  "boilTime": 60,
+  "efficiency": 72,
+  "og": 1.064,
+  "fg": 1.014,
+  "abv": 6.6,
+  "ibu": 45,
+  "color": 9,
+  "notes": "Brewed on a 35 L all-in-one.",
+  "mash": {"name": "Single infusion", "ph": 5.3, "steps": [
+    {"type": "Temperature", "name": "Saccharification", "stepTemp": 67, "stepTime": 60},
+    {"type": "Temperature", "name": "Mash out", "stepTemp": 76, "stepTime": 10}
+  ]},
+  "fermentables": [
+    {"_id": "ferm-pils", "name": "Pilsner Malt", "amount": 5.0, "type": "Grain", "color": 3.5},
+    {"_id": "ferm-oats", "name": "Flaked Oats", "amount": 1.2, "type": "Adjunct", "color": 2},
+    {"name": "Dextrose", "amount": 0.3, "type": "Sugar", "use": "Boil"}
+  ],
+  "hops": [
+    {"_id": "hop-magnum", "name": "Magnum", "amount": 15, "alpha": 12, "use": "First Wort", "time": 60},
+    {"_id": "hop-citra", "name": "Citra", "amount": 25, "alpha": 13, "use": "Boil", "time": 10},
+    {"_id": "hop-citra", "name": "Citra", "amount": 50, "alpha": 13, "use": "Aroma", "time": 20, "temp": 80},
+    {"_id": "hop-mosaic", "name": "Mosaic", "amount": 40, "alpha": 12, "use": "Aroma", "time": 20, "temp": 80},
+    {"name": "Galaxy", "amount": 20, "use": "Aroma", "time": 0},
+    {"_id": "hop-citra", "name": "Citra", "amount": 100, "use": "Dry Hop", "time": 3, "day": 4},
+    {"name": "Saaz", "amount": 10, "use": "Mash", "time": 60}
+  ],
+  "miscs": [
+    {"name": "Irish Moss", "amount": 5, "unit": "g", "use": "Boil", "time": 15},
+    {"name": "Gypsum", "amount": 4, "unit": "g", "use": "Mash", "time": 60},
+    {"name": "Lactic acid", "amount": 2, "unit": "ml", "use": "Sparge", "time": 0},
+    {"name": "Gelatin", "amount": 1, "unit": "tsp", "use": "Secondary", "time": 2, "timeIsDays": true}
+  ],
+  "yeasts": [
+    {"_id": "yeast-verdant", "name": "Verdant IPA", "laboratory": "Lallemand", "productId": "Verdant",
+     "amount": 1, "unit": "pkg", "attenuation": 75}
+  ],
+  "fermentation": {"name": "Ale", "steps": [
+    {"type": "Primary", "stepTemp": 19, "stepTime": 10},
+    {"type": "Cold Crash", "stepTemp": 2, "stepTime": 3}
+  ]},
+  "data": {"mashWaterAmount": 18.5, "spargeWaterAmount": 12.2, "totalWaterAmount": 30.7}
+}

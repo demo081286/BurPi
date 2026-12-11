@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from .access import AccessPolicy
 from .app import Brewery, CommandError
+from .brewfather.client import BrewfatherError
 
 log = logging.getLogger(__name__)
 
@@ -78,6 +79,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._error(HTTPStatus.METHOD_NOT_ALLOWED, "Method not allowed")
         except CommandError as exc:
             self._error(HTTPStatus.BAD_REQUEST, str(exc))
+        except BrewfatherError as exc:
+            self._error(HTTPStatus.BAD_REQUEST if exc.status == 400 else HTTPStatus.BAD_GATEWAY, str(exc))
         except ValueError as exc:
             self._error(HTTPStatus.BAD_REQUEST, str(exc))
         except (BrokenPipeError, ConnectionResetError):
@@ -147,6 +150,9 @@ class Handler(BaseHTTPRequestHandler):
                 raise CommandError("This recipe is being brewed right now")
             return self._send_json({"deleted": b.recipes.delete(p[1])})
 
+        if p[0] == "brewfather":
+            return self._brewfather(method, p[1:])
+
         if route == ("GET", "update") and len(p) == 1:
             refresh = parse_qs(urlparse(self.path).query).get("refresh") == ["1"]
             return self._send_json(b.update_info(refresh=refresh))
@@ -185,6 +191,42 @@ class Handler(BaseHTTPRequestHandler):
             with b.lock:
                 return self._send_json(b.snapshot())
 
+        self._error(404, "Unknown endpoint")
+
+    def _brewfather(self, method: str, p: list[str]) -> None:
+        bf = self.brewery.brewfather
+        q = parse_qs(urlparse(self.path).query)
+        refresh = q.get("refresh") == ["1"]
+        route = (method, p[0] if p else "")
+        if route == ("GET", ""):
+            return self._send_json(bf.public_settings())
+        if route == ("POST", "settings"):
+            return self._send_json(bf.configure(self._json_body()))
+        if route == ("POST", "test"):
+            return self._send_json(bf.test())
+        if route == ("GET", "recipes") and len(p) == 1:
+            return self._send_json(bf.list_recipes(refresh=refresh))
+        if route == ("GET", "batches") and len(p) == 1:
+            return self._send_json(bf.list_batches(refresh=refresh, all_statuses=q.get("all") == ["1"]))
+        if route == ("GET", "batches") and len(p) == 2:
+            return self._send_json(bf.batch_details(p[1]))
+        if route == ("POST", "batches") and len(p) == 2:
+            return self._send_json(bf.update_batch(p[1], self._json_body()))
+        if route == ("GET", "inventory") and len(p) == 2:
+            return self._send_json(bf.list_inventory(p[1], refresh=refresh))
+        if route == ("POST", "import"):
+            data = self._json_body()
+            if data.get("batch_id"):
+                return self._send_json(bf.import_batch(str(data["batch_id"])))
+            if data.get("recipe_id"):
+                return self._send_json(bf.import_recipe(str(data["recipe_id"])))
+            raise CommandError("Give a recipe_id or batch_id")
+        if route == ("POST", "sync"):
+            return self._send_json(bf.sync())
+        if route == ("GET", "check") and len(p) == 2:
+            return self._send_json(bf.inventory_check(p[1]))
+        if route == ("POST", "deduct") and len(p) == 2:
+            return self._send_json(bf.deduct_inventory(p[1]))
         self._error(404, "Unknown endpoint")
 
     def _stream(self) -> None:

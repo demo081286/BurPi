@@ -50,6 +50,7 @@
             <div class="done-icon">🍺</div>
             <h1 id="done-title"></h1>
             <p class="muted" id="done-text"></p>
+            <div id="done-bf" class="bf-done" hidden></div>
             <button id="done-new" class="btn btn-primary btn-lg" data-t="new_brew"></button>
           </div>
 
@@ -135,6 +136,7 @@
       <div class="page-head">
         <h1 data-t="recipes_title"></h1>
         <div class="row gap">
+          <button id="btn-brewfather" class="btn btn-ghost">Brewfather</button>
           <label class="btn btn-ghost"><span data-t="import_beerxml"></span><input id="import-file" type="file" accept=".xml,.beerxml,text/xml" hidden></label>
           <button id="btn-new-recipe" class="btn btn-primary" data-t="new_recipe"></button>
         </div>
@@ -166,6 +168,10 @@
           <div class="eyebrow" data-t="sim_title"></div>
           <p class="muted small" data-t="sim_help"></p>
           <div id="sim-controls"></div>
+        </div>
+        <div class="card" id="bf-card">
+          <div class="eyebrow">Brewfather</div>
+          <div id="bf-settings"></div>
         </div>
         <div class="card" id="update-card">
           <div class="eyebrow" data-t="software"></div>
@@ -210,6 +216,7 @@
     </div>
   </div>
   <div id="editor" class="editor" hidden></div>
+  <div id="bf" class="editor" hidden></div>
 </div>
 <script type="module" src="app.js"></script>
 </body>

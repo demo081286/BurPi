@@ -10,6 +10,9 @@ boil    Bring to a boil, then boil for ``minutes`` at ``power`` %, with ``hops``
 cool    Heaters off; continues when the temperature is at or below ``target``.
 
 Every step may set ``pumps`` (true/false).
+
+Imported recipes may also carry ``source`` (where the recipe came from, e.g. a Brewfather
+recipe or batch id) and ``info`` (ingredients, targets and the fermentation plan, for display).
 """
 
 from __future__ import annotations
@@ -82,7 +85,7 @@ def validate_recipe(data: dict) -> dict:
             out["hops"] = hops
         steps.append(out)
 
-    return {
+    out = {
         "id": slugify(str(data.get("id") or name)),
         "name": name,
         "style": str(data.get("style", "")).strip(),
@@ -90,6 +93,25 @@ def validate_recipe(data: dict) -> dict:
         "notes": str(data.get("notes", "")).strip(),
         "steps": steps,
     }
+    for key in ("source", "info"):
+        extra = _extra(data.get(key), key)
+        if extra:
+            out[key] = extra
+    return out
+
+
+MAX_EXTRA = 64 * 1024
+
+
+def _extra(value, field: str) -> dict | None:
+    """Optional metadata: any small JSON object."""
+    if value in (None, "", {}):
+        return None
+    if not isinstance(value, dict):
+        raise ValueError(f"'{field}' must be an object")
+    if len(json.dumps(value, ensure_ascii=False)) > MAX_EXTRA:
+        raise ValueError(f"'{field}' is too large")
+    return value
 
 
 def estimate_minutes(recipe: dict) -> float:
@@ -112,7 +134,7 @@ class RecipeStore:
                 r = json.loads(p.read_text(encoding="utf-8"))
                 out.append({"id": r["id"], "name": r["name"], "style": r.get("style", ""),
                             "steps": len(r["steps"]), "minutes": estimate_minutes(r),
-                            "batch_l": r.get("batch_l")})
+                            "batch_l": r.get("batch_l"), "source": r.get("source")})
             except Exception:
                 continue
         return sorted(out, key=lambda r: r["name"].lower())

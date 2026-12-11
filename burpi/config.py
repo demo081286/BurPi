@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import tomllib
 from pathlib import Path
 
@@ -39,7 +40,7 @@ def _validate(cfg: dict) -> None:
 
 
 class Settings:
-    """Small JSON file for things the brewer changes in the UI (language, PID gains)."""
+    """Small JSON file for things the brewer changes in the UI (language, PID gains, Brewfather)."""
 
     def __init__(self, path: Path):
         self.path = Path(path)
@@ -58,4 +59,8 @@ class Settings:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self.data, indent=2), encoding="utf-8")
+        try:
+            os.chmod(tmp, 0o600)  # may hold API keys (Brewfather)
+        except OSError:
+            pass
         tmp.replace(self.path)
