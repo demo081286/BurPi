@@ -1,8 +1,15 @@
 name: Release
 
-# Push a tag like v0.2.0 (stable) or v0.3.0-beta.1 (beta) to publish a release.
-# The Update button in BurPi's Settings installs these.
+# Two ways to publish a release that BurPi's Update button can install:
+#
+# * From the GitHub website: Actions > Release > Run workflow (branch main).
+#   The version comes from __version__ in burpi/__init__.py, e.g. 0.2.0 -> tag v0.2.0.
+# * From a terminal: push a tag like v0.2.0 that matches __version__.
+#
+# A version with a suffix (0.3.0-beta.1) becomes a pre-release, which only the
+# Beta channel sees.
 on:
+  workflow_dispatch:
   push:
     tags: ["v*"]
 
@@ -26,17 +33,29 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Tag matches burpi/__init__.py
+      - name: Work out the tag
         run: |
           version=$(python -c "import burpi; print(burpi.__version__)")
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match __version__ = $version"; exit 1
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match __version__ = $version"; exit 1
+            fi
+          elif [ "$GITHUB_REF_NAME" != "main" ]; then
+            echo "::error::Run this workflow on main, not $GITHUB_REF_NAME"; exit 1
+          fi
+          echo "TAG=v$version" >> "$GITHUB_ENV"
+      - name: Not released already
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::$TAG is already released. Raise __version__ in burpi/__init__.py first."; exit 1
           fi
       - run: pip install pytest && python -m pytest -q
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          flags="--generate-notes --verify-tag"
-          case "$GITHUB_REF_NAME" in *-*) flags="$flags --prerelease";; esac
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "BurPi $GITHUB_REF_NAME" $flags
+          flags="--generate-notes"
+          case "$TAG" in *-*) flags="$flags --prerelease";; esac
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BurPi $TAG" $flags

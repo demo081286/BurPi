@@ -75,7 +75,9 @@ sudo ./deploy/install.sh   # keeps your /etc/burpi/config.toml
 
 ## 4. Making a release (maintainers)
 
-1. Set `__version__` in `burpi/__init__.py`, for example `0.2.0` or `0.3.0-beta.1`.
-2. Commit, then tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
-3. The *Release* workflow runs the tests and publishes the release. Tags with a `-` suffix become
-   pre-releases, which only the Beta channel sees.
+1. Set `__version__` in `burpi/__init__.py`, for example `0.2.0` (stable) or `0.3.0-beta.1` (beta),
+   and merge that to `main`.
+2. On GitHub, open **Actions > Release > Run workflow**, keep the branch on `main` and press
+   **Run workflow**. (From a terminal, `git tag v0.2.0 && git push origin v0.2.0` does the same.)
+3. The workflow runs the tests, creates the tag and publishes the release. Versions with a `-`
+   suffix become pre-releases, which only the Beta channel sees.
