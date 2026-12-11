@@ -24,7 +24,7 @@ sudo systemctl stop burpi           # everything off
 **First run with hardware:** start without water in the kettle *and with the elements
 disconnected*, open the Manual screen and check that each pump tile switches the right pump and
 that the temperature looks right. Then reconnect the elements, fill with water and run the
-"Rask test (vann)" recipe.
+"Quick test (water)" recipe.
 
 ## 2. Kiosk mode (full-screen touch UI)
 

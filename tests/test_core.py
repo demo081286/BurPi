@@ -55,14 +55,14 @@ def test_pid_heats_and_holds(brewery):
 
 
 def test_full_brew_day(brewery):
-    brewery.start_session("norsk-pale-ale")
+    brewery.start_session("simple-pale-ale")
     events = lambda: [e["type"] for e in brewery.events]
     run(brewery, 90 * 60)
     s = brewery.session
     assert s.step["type"] == "action" and "action_required" in events()
     brewery.session_command("confirm")
     run(brewery, 3 * 3600)
-    assert s.step["name"] == "Løft maltrøret"
+    assert s.step["name"] == "Lift the grain basket"
     brewery.session_command("confirm")
     run(brewery, 3 * 3600)
     hops = [e for e in brewery.events if e["type"] == "hop_addition"]
@@ -171,9 +171,9 @@ def test_http_api(brewery):
     try:
         assert call("/api/state")[1]["kettles"][0]["id"] == "main"
         assert len(call("/api/recipes")[1]) == 3
-        st, snap = call("/api/session/start", {"recipe_id": "rask-test"})
+        st, snap = call("/api/session/start", {"recipe_id": "water-test"})
         assert st == 200 and snap["session"]["state"] == "running"
-        st, err = call("/api/session/start", {"recipe_id": "rask-test"})
+        st, err = call("/api/session/start", {"recipe_id": "water-test"})
         assert st == 400 and "already" in err["error"]
         st, snap = call("/api/stop", {})
         assert snap["session"]["state"] == "stopped"

@@ -78,7 +78,7 @@ If your machine has one element, leave out SSR 2 and start from
    element, and the pins if you used others. Then `sudo systemctl restart burpi`.
 3. **With the elements disconnected**, open the Manual screen and check that the pump tile runs the
    pump and that the temperature looks right.
-4. Reconnect the elements, fill the kettle with water, and run the "Rask test (vann)" recipe.
+4. Reconnect the elements, fill the kettle with water, and run the "Quick test (water)" recipe.
    Compare the temperature with a trusted thermometer and set `offset_c` if needed.
 
 ## 5. Share your machine
