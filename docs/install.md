@@ -75,8 +75,16 @@ sudo ./deploy/install.sh   # keeps your /etc/burpi/config.toml
 
 ## 4. Making a release (maintainers)
 
-1. Set `__version__` in `burpi/__init__.py`, for example `0.2.0` (stable) or `0.3.0-beta.1` (beta),
-   and merge that to `main`.
+New features and larger changes go out on the Beta channel first.
+
+**Beta** (automatic): set `__version__` in `burpi/__init__.py` to the next beta, for example
+`0.3.0-beta.1`, `0.3.0-beta.2`, … in the pull request. When it is merged to `main`, the Release
+workflow publishes `v0.3.0-beta.1` as a pre-release by itself.
+
+**Stable** (by hand), once a beta has proven itself:
+
+1. Set `__version__` in `burpi/__init__.py` without a suffix, for example `0.3.0`, and merge that to
+   `main`.
 2. On GitHub, open **Actions > Release > Run workflow**, keep the branch on `main` and press
    **Run workflow**. (From a terminal, `git tag v0.2.0 && git push origin v0.2.0` does the same.)
 3. The workflow runs the tests, creates the tag and publishes the release. Versions with a `-`

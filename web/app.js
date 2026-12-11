@@ -298,6 +298,7 @@ function renderBrew(snap, k, sess) {
     $("#done-title").textContent = sess.state === "done" ? t("session_done_title") : t("session_stopped_title");
     $("#done-text").textContent = sess.recipe.name;
   }
+  renderBfDone(sess);
   if (!active) return;
 
   const step = sess.steps[sess.index];
@@ -442,8 +443,10 @@ function renderRecipes() {
   const list = $("#recipe-list");
   list.replaceChildren(...recipes.map((r) => el("div", { class: "recipe" },
     el("div", {}, el("div", { class: "r-name" }, r.name), el("div", { class: "muted small" }, r.style || "")),
-    el("div", { class: "r-meta" }, ...stepCountLabel(r).map((s) => el("span", { class: "pill" }, s))),
+    el("div", { class: "r-meta" }, ...stepCountLabel(r).map((s) => el("span", { class: "pill" }, s)),
+      r.source?.type === "brewfather" ? el("span", { class: "pill bf" }, r.source.batch_no != null ? `Brewfather #${r.source.batch_no}` : "Brewfather") : null),
     el("div", { class: "row gap" },
+      r.source?.type === "brewfather" ? el("button", { class: "btn btn-ghost", onclick: () => openRecipeInfo(r.id) }, t("bf_details")) : null,
       el("button", { class: "btn btn-ghost", onclick: () => openEditor(r.id) }, t("edit")),
       el("button", { class: "btn btn-primary", onclick: () => startBrew(r) }, t("start"))))));
   const quick = $("#quick-recipes");
@@ -559,6 +562,207 @@ async function deleteDraft() {
   loadRecipes();
 }
 
+// ---------------------------------------------------------------- Brewfather
+let bf = null;           // public settings from /api/brewfather
+let bfTab = "batches", bfRows = [], bfBusy = false, bfInvKind = "fermentables";
+const BF_MEASURE = ["measuredMashPh", "measuredPreBoilGravity", "measuredBoilSize", "measuredOg", "measuredKettleSize", "measuredBatchSize"];
+async function loadBf() {
+  try { bf = await api("brewfather"); } catch { bf = null; }
+  renderBfSettings();
+}
+const fmtSg = (v) => (v == null ? "–" : Number(v).toFixed(3));
+const bfDate = (ms) => (ms ? new Date(ms).toLocaleDateString(lang === "nb" ? "nb-NO" : "en-GB") : "");
+
+function renderBfSettings() {
+  const host = $("#bf-settings");
+  if (!bf) { host.replaceChildren(el("p", { class: "muted small" }, t("bf_unavailable"))); return; }
+  const f = { user_id: bf.user_id, api_key: "", stream_id: bf.stream_id, stream_name: bf.stream_name };
+  const toggle = (key, label) => {
+    const i = el("input", { type: "checkbox", checked: !!bf[key] });
+    i.addEventListener("change", async () => { bf = await api("brewfather/settings", { [key]: i.checked }); renderBfSettings(); });
+    return el("label", { class: "check" }, i, label);
+  };
+  const parts = [el("p", { class: "muted small" }, t("bf_help"))];
+  parts.push(el("div", { class: "form-row" },
+    field(t("bf_user_id"), bind(f, "user_id", { autocomplete: "off", spellcheck: "false" })),
+    field(t("bf_api_key"), bind(f, "api_key", { type: "password", autocomplete: "new-password", placeholder: bf.api_key_hint || "" }))));
+  parts.push(el("div", { class: "row gap" },
+    el("button", { class: "btn btn-primary", onclick: async () => {
+      bf = await api("brewfather/settings", { user_id: f.user_id, api_key: f.api_key });
+      renderBfSettings();
+      try { await api("brewfather/test", {}); toast(t("bf_connected")); } catch { /* toast shown */ }
+    } }, bf.configured ? t("save") : t("bf_connect")),
+    bf.configured ? el("button", { class: "btn btn-ghost btn-danger-text", onclick: async () => {
+      if (!(await confirmDialog(t("bf_forget_title"), t("bf_forget_text"), t("bf_forget")))) return;
+      bf = await api("brewfather/settings", { forget: true }); renderBfSettings();
+    } }, t("bf_forget")) : null));
+  if (bf.configured) {
+    parts.push(el("p", { class: "small bf-ok" }, `✓ ${t("bf_is_connected")}`));
+    parts.push(toggle("auto_status", t("bf_auto_status")));
+    parts.push(el("div", { class: "eyebrow" }, t("bf_stream")));
+    parts.push(el("p", { class: "muted small" }, t("bf_stream_help")));
+    parts.push(el("div", { class: "form-row" },
+      field(t("bf_stream_id"), bind(f, "stream_id", { autocomplete: "off", spellcheck: "false" })),
+      field(t("bf_stream_name"), bind(f, "stream_name"))));
+    parts.push(el("div", { class: "row gap" },
+      el("button", { class: "btn btn-secondary", onclick: async () => { bf = await api("brewfather/settings", { stream_id: f.stream_id, stream_name: f.stream_name }); toast(t("saved")); renderBfSettings(); } }, t("save"))));
+    parts.push(toggle("stream_enabled", t("bf_stream_on")));
+    if (bf.simulate) parts.push(el("p", { class: "muted small" }, t("bf_sim_note")));
+    if (bf.stream_error) parts.push(el("p", { class: "small bf-short" }, bf.stream_error));
+    else if (bf.stream_last) parts.push(el("p", { class: "muted small" }, t("bf_stream_last", { time: new Date(bf.stream_last * 1000).toLocaleTimeString(lang === "nb" ? "nb-NO" : "en-GB", { hour: "2-digit", minute: "2-digit" }) })));
+  }
+  host.replaceChildren(el("div", { class: "ctrl" }, ...parts));
+}
+
+async function openBf(tab) {
+  if (!bf) await loadBf();
+  if (!bf || !bf.configured) { toast(t("bf_setup_first")); go("settings"); return; }
+  bfTab = tab || bfTab;
+  $("#bf").hidden = false;
+  await loadBfTab(false);
+}
+async function loadBfTab(refresh) {
+  bfBusy = true; bfRows = []; renderBf();
+  const q = refresh ? "?refresh=1" : "";
+  try {
+    if (bfTab === "batches") bfRows = await api(`brewfather/batches${q}`);
+    else if (bfTab === "recipes") bfRows = await api(`brewfather/recipes${q}`);
+    else bfRows = await api(`brewfather/inventory/${bfInvKind}${q}`);
+  } catch { bfRows = []; }
+  bfBusy = false; renderBf();
+}
+async function bfImport(body) {
+  const r = await api("brewfather/import", body);
+  toast(t("bf_imported", { name: r.name }));
+  loadRecipes();
+  await loadBfTab(false);
+}
+function renderBf() {
+  const host = $("#bf");
+  const tabs = el("div", { class: "segmented" }, ...["batches", "recipes", "inventory"].map((k) =>
+    el("button", { class: bfTab === k ? "on" : "", onclick: () => { bfTab = k; loadBfTab(false); } }, t(`bf_tab_${k}`))));
+  let rows;
+  if (bfBusy) rows = [el("p", { class: "muted" }, t("bf_loading"))];
+  else if (bfTab === "inventory") {
+    rows = [el("div", { class: "segmented" }, ...["fermentables", "hops", "miscs", "yeasts"].map((k) =>
+      el("button", { class: bfInvKind === k ? "on" : "", onclick: () => { bfInvKind = k; loadBfTab(false); } }, t(`bf_inv_${k}`)))),
+    bfRows.length ? el("table", { class: "bf-table" }, ...bfRows.map((i) => el("tr", {},
+      el("td", {}, el("strong", {}, i.name), i.detail ? el("div", { class: "muted small" }, i.detail) : null),
+      el("td", { class: `num ${i.amount > 0 ? "" : "muted"}` }, i.amount == null ? "–" : `${num(i.amount, i.unit === "g" ? 0 : 2)} ${i.unit}`))))
+      : el("p", { class: "muted" }, t("bf_empty"))];
+  } else if (!bfRows.length) rows = [el("p", { class: "muted" }, t("bf_empty"))];
+  else rows = [el("div", { class: "bf-list" }, ...bfRows.map((r) => {
+    const isBatch = bfTab === "batches";
+    const meta = isBatch
+      ? [r.batch_no != null ? `#${r.batch_no}` : null, t(`bf_status_${r.status}`), r.style, bfDate(r.brew_date)]
+      : [r.style, r.batch_l ? `${num(r.batch_l, 0)} L` : null, r.og ? `OG ${fmtSg(r.og)}` : null, r.abv ? `${num(r.abv, 1)} %` : null, r.ibu ? `${num(r.ibu, 0)} IBU` : null];
+    return el("div", { class: "bf-row" },
+      el("div", { class: "bf-main" }, el("div", { class: "bf-name" }, isBatch ? r.recipe_name || r.name : r.name),
+        el("div", { class: "bf-meta" }, ...meta.filter(Boolean).map((m) => el("span", { class: "pill" }, m)),
+          r.local_id ? el("span", { class: "pill bf" }, `✓ ${t("bf_on_burpi")}`) : null)),
+      el("button", { class: `btn ${r.local_id ? "btn-ghost" : "btn-primary"}`, onclick: () => bfImport(isBatch ? { batch_id: r.id } : { recipe_id: r.id }) },
+        r.local_id ? t("bf_update") : t("bf_import")));
+  }))];
+  host.replaceChildren(
+    el("div", { class: "editor-head" },
+      el("button", { class: "btn btn-ghost", onclick: () => { host.hidden = true; loadRecipes(); } }, t("close")),
+      el("h2", {}, "Brewfather"),
+      el("button", { class: "btn btn-ghost", disabled: bfBusy, onclick: () => loadBfTab(true) }, t("bf_refresh")),
+      el("button", { class: "btn btn-primary", disabled: bfBusy, onclick: bfSync }, t("bf_sync"))),
+    el("div", { class: "editor-body" }, tabs,
+      el("p", { class: "muted small" }, t(`bf_help_${bfTab}`)), ...rows));
+}
+async function bfSync() {
+  bfBusy = true; renderBf();
+  try {
+    const r = await api("brewfather/sync", {});
+    toast(t("bf_synced", { added: r.added, updated: r.updated }));
+    if (r.errors.length) toast(r.errors.join("; "), true);
+  } catch { /* toast shown */ }
+  bfBusy = false;
+  loadRecipes();
+  await loadBfTab(false);
+}
+$("#btn-brewfather").addEventListener("click", () => openBf());
+
+// --- recipe details (ingredients, targets, inventory) for imported recipes
+async function openRecipeInfo(id) {
+  const r = await api(`recipes/${encodeURIComponent(id)}`);
+  const info = r.info || {}, src = r.source || {};
+  const host = $("#bf");
+  const stat = (label, v) => (v == null || v === "" ? null : el("div", { class: "bf-stat" }, el("b", {}, v), el("span", {}, label)));
+  const table = (title, items, cols) => (items && items.length ? el("div", { class: "card" }, el("div", { class: "eyebrow" }, title),
+    el("table", { class: "bf-table" }, ...items.map((i) => el("tr", {}, ...cols(i).map((c, n) => el("td", { class: n ? "num" : "" }, c ?? "")))))) : null);
+  const invBox = el("div", { class: "card" });
+  const renderInv = (check) => {
+    const parts = [el("div", { class: "eyebrow" }, t("bf_inventory_check"))];
+    if (!check) parts.push(el("button", { class: "btn btn-secondary", onclick: async () => renderInv(await api(`brewfather/check/${encodeURIComponent(id)}`)) }, t("bf_check_stock")));
+    else {
+      parts.push(el("table", { class: "bf-table" }, ...check.items.map((i) => el("tr", {},
+        el("td", {}, i.name), el("td", { class: "num" }, `${num(i.need, i.unit === "g" ? 0 : 2)} ${i.unit}`),
+        el("td", { class: `num ${i.enough ? "bf-ok" : "bf-short"}` }, i.have == null ? t("bf_not_in_stock") : `${i.enough ? "✓" : "✕"} ${num(i.have, i.unit === "g" ? 0 : 2)}`)))));
+      if (check.deducted) parts.push(el("p", { class: "muted small" }, t("bf_deducted_at", { date: new Date(check.deducted * 1000).toLocaleString(lang === "nb" ? "nb-NO" : "en-GB") })));
+      else parts.push(el("button", { class: "btn btn-secondary", onclick: async () => {
+        if (!(await confirmDialog(t("bf_deduct_title"), t("bf_deduct_text"), t("bf_deduct")))) return;
+        const res = await api(`brewfather/deduct/${encodeURIComponent(id)}`, {});
+        toast(t("bf_deduct_done", { n: res.deducted.length }));
+        if (res.not_in_inventory.length) toast(`${t("bf_not_in_stock")}: ${res.not_in_inventory.join(", ")}`, true);
+        renderInv(await api(`brewfather/check/${encodeURIComponent(id)}`));
+      } }, t("bf_deduct")));
+    }
+    invBox.replaceChildren(...parts);
+  };
+  renderInv(null);
+  const w = info.water || {};
+  host.replaceChildren(
+    el("div", { class: "editor-head" },
+      el("button", { class: "btn btn-ghost", onclick: () => { host.hidden = true; } }, t("close")),
+      el("h2", {}, r.name),
+      src.recipe_id || src.batch_id ? el("button", { class: "btn btn-ghost", onclick: async () => {
+        await api("brewfather/import", src.batch_id ? { batch_id: src.batch_id } : { recipe_id: src.recipe_id });
+        toast(t("saved")); loadRecipes(); openRecipeInfo(id);
+      } }, t("bf_update")) : null,
+      el("button", { class: "btn btn-primary", onclick: () => { host.hidden = true; startBrew({ id: r.id, name: r.name }); } }, t("start"))),
+    el("div", { class: "editor-body" },
+      el("div", { class: "bf-stats" },
+        stat("OG", info.og && fmtSg(info.og)), stat("FG", info.fg && fmtSg(info.fg)), stat("ABV", info.abv != null ? `${num(info.abv, 1)} %` : null),
+        stat("IBU", info.ibu), stat("EBC", info.color_ebc), stat(t("batch"), info.batch_l), stat(t("bf_boil_min"), info.boil_min),
+        stat(t("bf_mash_water"), w.mash_l), stat(t("bf_sparge_water"), w.sparge_l), stat("pH", info.mash_ph),
+        stat(t("bf_efficiency"), info.efficiency != null ? `${info.efficiency} %` : null),
+        src.batch_status ? stat("Brewfather", t(`bf_status_${src.batch_status}`)) : null),
+      table(t("bf_inv_fermentables"), info.fermentables, (f) => [f.name, f.amount, f.color_ebc != null ? `${f.color_ebc} EBC` : ""]),
+      table(t("bf_inv_hops"), info.hops, (h) => [h.name, h.amount, `${h.use}${h.use === "Dry Hop" ? (h.day != null ? ` · ${t("bf_day")} ${h.day}` : "") : h.time != null ? ` · ${h.time} min` : ""}${h.temp ? ` · ${h.temp} °C` : ""}`]),
+      table(t("bf_inv_miscs"), info.miscs, (m) => [m.name, m.amount, `${m.use}${m.time ? ` · ${m.time} ${m.time_is_days ? t("bf_days") : "min"}` : ""}`]),
+      table(t("bf_inv_yeasts"), info.yeasts, (y) => [`${y.name}${y.lab ? ` (${y.lab})` : ""}`, y.amount != null ? `${num(y.amount, 0)} ${y.unit}` : "", y.attenuation ? `${y.attenuation} %` : ""]),
+      table(t("bf_fermentation"), info.fermentation, (s) => [s.type, s.temp != null ? deg(s.temp) : "", s.days != null ? `${s.days} ${t("bf_days")}` : ""]),
+      info.fermentables ? invBox : null,
+      r.notes ? el("div", { class: "card" }, el("div", { class: "eyebrow" }, t("notes")), el("p", {}, r.notes)) : null));
+  host.hidden = false;
+}
+
+// --- after the brew: send measurements and the new status to the Brewfather batch
+let bfDoneKey = "";
+function renderBfDone(sess) {
+  const box = $("#done-bf");
+  const src = sess && sess.state === "done" ? sess.recipe.source : null;
+  if (!src || !src.batch_id) { box.hidden = true; bfDoneKey = ""; return; }
+  const key = `${src.batch_id}:${lang}`;
+  box.hidden = false;
+  if (key === bfDoneKey) return;
+  bfDoneKey = key;
+  const m = { status: "Fermenting" };
+  const status = el("select", {}, ...["Brewing", "Fermenting", "Conditioning"].map((s) => el("option", { value: s, selected: s === m.status }, t(`bf_status_${s}`))));
+  status.addEventListener("change", () => { m.status = status.value; });
+  box.replaceChildren(
+    el("div", { class: "eyebrow" }, t("bf_send_title")),
+    el("div", { class: "bf-form" }, ...BF_MEASURE.map((k) => field(t(`bf_${k}`), bind(m, k, { inputmode: "decimal" })))),
+    field(t("bf_status"), status),
+    el("button", { class: "btn btn-secondary", onclick: async () => {
+      const r = await api(`brewfather/batches/${encodeURIComponent(src.batch_id)}`, m);
+      toast(t("bf_sent", { n: Object.keys(r.sent).length }));
+    } }, t("bf_send")));
+}
+
 // ---------------------------------------------------------------- settings
 let settingsKey = "";
 function renderSettings(snap) {
@@ -610,6 +814,7 @@ $$("#lang-seg button").forEach((b) => b.addEventListener("click", () => {
   applyStrings();
   timelineKey = "";
   renderUpdate();
+  renderBfSettings();
   api("settings", { language: lang });
 }));
 
@@ -677,6 +882,7 @@ function go(v) {
   $$(".tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.view === v));
   if (v === "recipes") loadRecipes();
   if (v === "settings" && !upd && !updBusy) loadUpdate();
+  if (v === "settings") loadBf();
   if (S) drawChart(S.speed);
 }
 $$(".tabbar button").forEach((b) => b.addEventListener("click", () => go(b.dataset.view)));
