@@ -199,14 +199,14 @@ def test_unknown_commands(brewery):
 
 
 def test_access_policy():
-    a = AccessPolicy({"allowed_networks": ["100.64.0.0/10"], "allowed_hosts": ["brygg.hjemme"]})
+    a = AccessPolicy({"allowed_networks": ["100.64.0.0/10"], "allowed_hosts": ["brewery.home"]})
     for ip in ("127.0.0.1", "192.168.1.20", "10.0.0.5", "172.20.1.1", "fe80::1", "fd12::3",
                "::ffff:192.168.1.20", "100.101.102.103"):
         assert a.client_allowed(ip), ip
     for ip in ("8.8.8.8", "2a00:1450::1", "0.0.0.0", "garbage"):
         assert not a.client_allowed(ip), ip
     for host in ("192.168.1.50:8080", "[fe80::1]:8080", "localhost:8080", "burpi.local:8080",
-                 "brygg.hjemme", "pi.home.arpa", None):
+                 "brewery.home", "pi.home.arpa", None):
         assert a.host_allowed(host), host
     for host in ("evil.example.com", "burpi.local.evil.com:8080"):
         assert not a.host_allowed(host), host

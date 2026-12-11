@@ -1,0 +1,100 @@
+# BurPi machine profile: a generic electric all-in-one brewer with a main and a
+# boost element and one circulation pump. Many budget 30-70 L "brew in a basket"
+# machines are built like this. The stock controller is removed; see docs/retrofit.md.
+#
+# Check the rating plate and the element labels on YOUR machine and set `watts`
+# below (used for display and the simulator; control works in percent).
+# Pin numbers are BCM GPIO numbers.
+
+[burpi]
+name = "All-in-one 35 L"
+language = "en"          # en | nb  (can be changed in the UI)
+host = "0.0.0.0"
+port = 8080
+data_dir = "data"
+
+[security]
+# BurPi only answers devices on the local network (touch screen, phones, PCs).
+# Add a VPN range here if you want access through it, e.g. ["100.64.0.0/10"] for Tailscale.
+allowed_networks = []
+# Names other than IP addresses, localhost, the Pi's hostname and *.local / *.lan
+# that you use in the browser, e.g. ["brewery.home"].
+allowed_hosts = []
+
+[update]
+# The "Update" button in Settings installs releases from this GitHub repository.
+# The channel (stable or beta) is chosen in the UI; this is only the default.
+repo = "demo081286/BurPi"
+channel = "stable"
+enabled = true
+
+[simulator]
+ambient_c = 20.0
+start_c = 15.0
+loss_w_per_k = 18.0      # single-walled kettle; lower it for an insulated one
+
+[safety]
+sensor_grace_s = 3
+no_rise_window_s = 600
+no_rise_min_c = 1.0
+no_rise_power_pct = 80
+
+# --- Sensors -----------------------------------------------------------------
+
+[[sensors]]
+id = "kettle_temp"
+name = "Kettle"
+driver = "ds18b20"       # waterproof probe in a thermowell, 1-wire on GPIO4
+address = "28-000000000000"   # run `ls /sys/bus/w1/devices` to find yours
+offset_c = 0.0           # calibrate against a trusted thermometer
+
+# --- Actors ------------------------------------------------------------------
+
+[[actors]]
+id = "heater_main"
+name = "Main element"
+kind = "heater"
+driver = "gpio"          # zero-cross SSR, time-proportional control
+pin = 17
+watts = 1900
+window_s = 2.0
+
+[[actors]]
+id = "heater_boost"
+name = "Boost element"
+kind = "heater"
+driver = "gpio"
+pin = 27
+watts = 500
+window_s = 2.0
+
+[[actors]]
+id = "pump"
+name = "Pump"
+kind = "pump"
+driver = "gpio"          # relay or SSR for a 230 V pump, MOSFET module for a 12 V pump
+pin = 22
+
+# --- Kettles -----------------------------------------------------------------
+
+[[kettles]]
+id = "main"
+name = "Kettle"
+sensor = "kettle_temp"
+heaters = ["heater_main", "heater_boost"]
+pumps = ["pump"]
+volume_l = 35
+boil_detect_c = 98.5     # lower this if you brew at altitude
+max_temp_c = 105
+target_tolerance_c = 0.3
+
+[kettles.pid]
+kp = 30.0
+ki = 0.05
+kd = 0.0
+ramp_band = 3.0
+
+# Pump pauses during rests let the grain bed settle. Set both to 0 to run continuously.
+[kettles.pump_cycle]
+on_s = 600
+off_s = 60
