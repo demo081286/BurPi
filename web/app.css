@@ -246,3 +246,7 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 36px;
   .top-right { justify-content: flex-end; }
   .form-row, .hop-row { grid-template-columns: 1fr 1fr; }
 }
+
+.update-body .ctrl { display: grid; gap: 12px; margin-top: 12px; }
+.update-body .notice { margin: 0; }
+.release-notes { margin: 0; max-height: 180px; overflow: auto; white-space: pre-wrap; font: 14px/1.45 inherit; font-family: inherit; color: var(--muted); background: var(--surface-2); padding: 10px 12px; border-radius: 12px; }

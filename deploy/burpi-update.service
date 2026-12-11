@@ -1,0 +1,13 @@
+[Unit]
+Description=Install a BurPi release from GitHub
+# Started by burpi-update.path. Runs as root because it replaces /opt/burpi/current
+# and restarts burpi.service. See burpi/update_apply.py.
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/burpi/current
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 -m burpi.update_apply --config /etc/burpi/config.toml --data-dir /var/lib/burpi
+TimeoutStartSec=15min

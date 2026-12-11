@@ -21,6 +21,13 @@ allowed_networks = []
 # that you use in the browser, e.g. ["brygg.hjemme"].
 allowed_hosts = []
 
+[update]
+# The "Update" button in Settings installs releases from this GitHub repository.
+# The channel (stable or beta) is chosen in the UI; this is only the default.
+repo = "demo081286/BurPi"
+channel = "stable"
+enabled = true
+
 [simulator]
 ambient_c = 18.0
 start_c = 14.0           # cold tap water

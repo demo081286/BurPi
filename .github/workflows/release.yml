@@ -1,0 +1,42 @@
+name: Release
+
+# Push a tag like v0.2.0 (stable) or v0.3.0-beta.1 (beta) to publish a release.
+# The Update button in BurPi's Settings installs these.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      # This repository uses SHA-256 commit ids, which actions/checkout can't fetch
+      # ("couldn't find remote ref"). Check out with plain git instead.
+      - name: Check out
+        env:
+          REF: ${{ github.sha }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "$REF"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Tag matches burpi/__init__.py
+        run: |
+          version=$(python -c "import burpi; print(burpi.__version__)")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match __version__ = $version"; exit 1
+          fi
+      - run: pip install pytest && python -m pytest -q
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags="--generate-notes --verify-tag"
+          case "$GITHUB_REF_NAME" in *-*) flags="$flags --prerelease";; esac
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "BurPi $GITHUB_REF_NAME" $flags
