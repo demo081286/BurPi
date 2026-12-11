@@ -8,9 +8,14 @@ name: Release
 #
 # A version with a suffix (0.3.0-beta.1) becomes a pre-release, which only the
 # Beta channel sees.
+#
+# Beta releases are also automatic: when a push to main carries a pre-release
+# __version__ that hasn't been released yet, it is published right away.
+# Stable releases are only made by hand (one of the two ways above).
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     tags: ["v*"]
 
 permissions:
@@ -44,15 +49,29 @@ jobs:
             echo "::error::Run this workflow on main, not $GITHUB_REF_NAME"; exit 1
           fi
           echo "TAG=v$version" >> "$GITHUB_ENV"
+          # A push to main only publishes beta versions; stable ones wait for a manual run.
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "branch" ]; then
+            case "$version" in
+              *-*) echo "AUTO=1" >> "$GITHUB_ENV" ;;
+              *) echo "SKIP=1" >> "$GITHUB_ENV"; echo "$version is not a beta version; nothing to release." ;;
+            esac
+          fi
       - name: Not released already
+        if: env.SKIP != '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if [ "$AUTO" = "1" ]; then
+              echo "$TAG is already released; raise __version__ for the next beta."
+              echo "SKIP=1" >> "$GITHUB_ENV"; exit 0
+            fi
             echo "::error::$TAG is already released. Raise __version__ in burpi/__init__.py first."; exit 1
           fi
-      - run: pip install pytest && python -m pytest -q
+      - if: env.SKIP != '1'
+        run: pip install pytest && python -m pytest -q
       - name: Publish
+        if: env.SKIP != '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

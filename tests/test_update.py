@@ -41,7 +41,8 @@ def test_pick_latest_per_channel():
 
 
 @pytest.fixture
-def updater(tmp_path):
+def updater(tmp_path, monkeypatch):
+    monkeypatch.setattr("burpi.updater.__version__", "0.1.0")  # the tests don't depend on the real version
     root = tmp_path / "opt"
     (root / "releases" / "v0.1.0").mkdir(parents=True)
     (root / "current").symlink_to(root / "releases" / "v0.1.0")
