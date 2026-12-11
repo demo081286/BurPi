@@ -1,6 +1,6 @@
 [project]
 name = "burpi"
-version = "0.1.0"
+version = "0.2.0"
 description = "A friendly, open source brewery controller for the Raspberry Pi"
 readme = "README.md"
 license = { text = "MIT" }
