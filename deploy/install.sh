@@ -18,6 +18,12 @@ apt-get install -y -qq python3 python3-gpiozero python3-spidev python3-lgpio cur
 echo "==> Enable SPI (MAX31865) and 1-wire (DS18B20)"
 raspi-config nonint do_spi 0 || true
 raspi-config nonint do_onewire 0 || true
+# Enabling SPI or 1-wire only takes effect after a reboot. Starting BurPi before that fails,
+# because the sensor it is configured for can't be opened yet.
+NEED_REBOOT=""
+CFG="$PROFILE"; [ -f /etc/burpi/config.toml ] && CFG=/etc/burpi/config.toml   # the one BurPi will use
+if grep -q '"max31865"' "$CFG" && ! ls /dev/spidev* >/dev/null 2>&1; then NEED_REBOOT="SPI"; fi
+if grep -q '"ds18b20"' "$CFG" && [ ! -d /sys/bus/w1/devices ]; then NEED_REBOOT="${NEED_REBOOT:+$NEED_REBOOT and }1-wire"; fi
 
 echo "==> Files"
 id burpi >/dev/null 2>&1 || useradd --system --no-create-home --groups gpio,spi burpi
@@ -38,7 +44,19 @@ systemctl daemon-reload
 systemctl enable burpi-update.path
 systemctl start burpi-update.path
 systemctl enable burpi.service
-systemctl restart burpi.service
+if [ -n "$NEED_REBOOT" ]; then
+  systemctl stop burpi.service || true
+  echo
+  echo "$NEED_REBOOT was just enabled and needs a reboot. BurPi starts on its own after:"
+  echo "  sudo reboot"
+  exit 0
+fi
+if ! systemctl restart burpi.service; then
+  echo
+  echo "BurPi did not start. Last log lines:"
+  journalctl -u burpi.service -n 30 --no-pager || true
+  exit 1
+fi
 sleep 2
 systemctl --no-pager --lines=5 status burpi.service || true
 
