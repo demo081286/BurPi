@@ -9,7 +9,7 @@ import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from .access import AccessPolicy
 from .app import Brewery, CommandError
@@ -146,6 +146,19 @@ class Handler(BaseHTTPRequestHandler):
             if b.session and b.session.active and b.session.recipe.get("id") == p[1]:
                 raise CommandError("This recipe is being brewed right now")
             return self._send_json({"deleted": b.recipes.delete(p[1])})
+
+        if route == ("GET", "update") and len(p) == 1:
+            refresh = parse_qs(urlparse(self.path).query).get("refresh") == ["1"]
+            return self._send_json(b.update_info(refresh=refresh))
+        if route == ("POST", "update") and len(p) == 2:
+            data = self._json_body()
+            if p[1] == "channel":
+                b.set_update_channel(str(data.get("channel", "")))
+                return self._send_json(b.update_info())
+            if p[1] == "install":
+                b.request_update(str(data.get("tag", "")))
+                return self._send_json({"requested": True})
+            return self._error(404, "Unknown endpoint")
 
         if method == "POST":
             data = self._json_body() if p and p[0] != "recipes" else {}

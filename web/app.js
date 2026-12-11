@@ -609,7 +609,65 @@ $$("#lang-seg button").forEach((b) => b.addEventListener("click", () => {
   localStorage.setItem("burpi.lang", lang);
   applyStrings();
   timelineKey = "";
+  renderUpdate();
   api("settings", { language: lang });
+}));
+
+// ---------------------------------------------------------------- software updates
+let upd = null, updBusy = false;
+const UPD_FINAL = ["done", "failed", "rolled_back"];
+async function loadUpdate(refresh = false) {
+  updBusy = true; renderUpdate();
+  try { upd = await api(refresh ? "update?refresh=1" : "update"); } catch { upd = null; }
+  updBusy = false; renderUpdate();
+}
+function renderUpdate() {
+  const ch = upd ? upd.channel : null;
+  $$("#channel-seg button").forEach((b) => b.classList.toggle("on", b.dataset.channel === ch));
+  const body = $("#update-body");
+  if (!upd) { body.replaceChildren(el("p", { class: "muted small" }, updBusy ? t("update_checking") : t("update_error"))); return; }
+  const parts = [el("dl", { class: "kv" }, el("dt", {}, t("version")), el("dd", {}, upd.current),
+    ...(upd.latest ? [el("dt", {}, t("update_newest", { channel: t(`channel_${upd.channel}`) })), el("dd", {}, upd.latest.tag_name)] : []))];
+  const st = upd.status;
+  if (upd.pending || (st && !UPD_FINAL.includes(st.state) && Date.now() / 1000 - st.time < 900)) {
+    parts.push(el("p", { class: "notice" }, t("update_running", { tag: st ? st.tag : "" }), st && st.message ? ` ${st.message}` : ""));
+  } else if (st && Date.now() / 1000 - st.time < 3600) {
+    parts.push(el("p", { class: st.state === "done" ? "small" : "notice" }, t(`update_${st.state}`, { tag: st.tag }), st.state === "done" ? "" : ` ${st.message}`));
+  }
+  if (upd.error) parts.push(el("p", { class: "muted small" }, t("update_error")));
+  else if (!upd.latest) parts.push(el("p", { class: "muted small" }, t("update_none")));
+  else if (upd.available) {
+    if (upd.latest.body) parts.push(el("pre", { class: "release-notes" }, upd.latest.body));
+    if (!upd.can_install) parts.push(el("p", { class: "muted small" }, t("update_not_installed")));
+    parts.push(el("button", { class: "btn btn-primary", disabled: !upd.can_install || upd.pending,
+      onclick: () => installUpdate(upd.latest.tag_name) }, t("update_install", { tag: upd.latest.tag_name })));
+  } else parts.push(el("p", { class: "muted small" }, t("update_latest")));
+  parts.push(el("button", { class: "btn btn-ghost", disabled: updBusy, onclick: () => loadUpdate(true) }, updBusy ? t("update_checking") : t("update_check")));
+  body.replaceChildren(el("div", { class: "ctrl" }, ...parts));
+}
+async function installUpdate(tag) {
+  if (!(await confirmDialog(t("update_confirm_title", { tag }), t("update_confirm_text"), t("update_install", { tag })))) return;
+  await api("update/install", { tag });
+  toast(t("update_running", { tag }));
+  const until = Date.now() + 5 * 60 * 1000;
+  const poll = async () => {
+    try {
+      upd = await fetch("/api/update").then((r) => r.json());
+      renderUpdate();
+      const st = upd.status;
+      if (st && st.tag === tag && UPD_FINAL.includes(st.state) && !upd.pending) {
+        toast(t(`update_${st.state}`, { tag }), st.state !== "done");
+        if (st.state === "done") setTimeout(() => location.reload(), 1500);
+        return;
+      }
+    } catch { /* BurPi is restarting */ }
+    if (Date.now() < until) setTimeout(poll, 3000);
+  };
+  setTimeout(poll, 2000);
+}
+$$("#channel-seg button").forEach((b) => b.addEventListener("click", async () => {
+  upd = await api("update/channel", { channel: b.dataset.channel });
+  renderUpdate();
 }));
 
 // ---------------------------------------------------------------- navigation & global
@@ -618,6 +676,7 @@ function go(v) {
   $$(".view").forEach((s) => { s.hidden = s.id !== `view-${v}`; });
   $$(".tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.view === v));
   if (v === "recipes") loadRecipes();
+  if (v === "settings" && !upd && !updBusy) loadUpdate();
   if (S) drawChart(S.speed);
 }
 $$(".tabbar button").forEach((b) => b.addEventListener("click", () => go(b.dataset.view)));

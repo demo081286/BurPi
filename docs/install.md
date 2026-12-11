@@ -52,7 +52,30 @@ To leave kiosk mode, plug in a keyboard and press `Alt+F4`.
 
 ## 3. Updating
 
+Open **Settings > Software** on the touch screen or any device on your network. Choose a channel:
+
+- **Stable**: tested releases (tags like `v0.2.0`).
+- **Beta**: the newest releases, pre-releases included (tags like `v0.3.0-beta.1`).
+
+Press **Check for updates**, then **Update**. BurPi refuses while a brew is running or an element
+is on. The update downloads the release from GitHub, checks that it starts with your profile,
+switches over and restarts BurPi. If the new version doesn't answer within 60 seconds, BurPi goes
+back to the previous version on its own. Follow along with `journalctl -u burpi-update -f`.
+
+Each version lives in `/opt/burpi/releases/`, and `/opt/burpi/current` points at the one that
+runs. The last three are kept. Your profile in `/etc/burpi/config.toml` and your recipes, logs and
+settings in `/var/lib/burpi` are never touched.
+
+To install from a git checkout instead (for development):
+
 ```bash
 cd burpi && git pull
 sudo ./deploy/install.sh   # keeps your /etc/burpi/config.toml
 ```
+
+## 4. Making a release (maintainers)
+
+1. Set `__version__` in `burpi/__init__.py`, for example `0.2.0` or `0.3.0-beta.1`.
+2. Commit, then tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
+3. The *Release* workflow runs the tests and publishes the release. Tags with a `-` suffix become
+   pre-releases, which only the Beta channel sees.

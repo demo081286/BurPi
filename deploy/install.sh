@@ -1,6 +1,10 @@
 #!/bin/sh
 # Install BurPi on Raspberry Pi OS (Bookworm or newer). Run from the repo folder:
 #   sudo ./deploy/install.sh config/braumeister-plus-50.toml
+#
+# Layout:  /opt/burpi/releases/<version>/   one folder per installed version
+#          /opt/burpi/current -> releases/… the version that runs
+# The Update button in Settings adds releases and moves `current` (see burpi/update_apply.py).
 set -eu
 
 PROFILE="${1:-config/braumeister-plus-50.toml}"
@@ -17,24 +21,34 @@ raspi-config nonint do_onewire 0 || true
 
 echo "==> Files"
 id burpi >/dev/null 2>&1 || useradd --system --no-create-home --groups gpio,spi burpi
-mkdir -p /opt/burpi /etc/burpi
-cp -r burpi web recipes config /opt/burpi/
+mkdir -p /opt/burpi/releases /etc/burpi
+# Older installs copied the code straight into /opt/burpi.
+rm -rf /opt/burpi/burpi /opt/burpi/web /opt/burpi/recipes /opt/burpi/config
+VERSION=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' burpi/__init__.py)
+RELEASE="/opt/burpi/releases/local-v$VERSION-$(date +%Y%m%d%H%M%S)"
+mkdir -p "$RELEASE"
+cp -r burpi web recipes config deploy "$RELEASE/"
+ln -sfn "$RELEASE" /opt/burpi/current.new && mv -T /opt/burpi/current.new /opt/burpi/current
 cp deploy/kiosk.sh /opt/burpi/kiosk.sh && chmod +x /opt/burpi/kiosk.sh
 [ -f /etc/burpi/config.toml ] || cp "$PROFILE" /etc/burpi/config.toml
-cp deploy/burpi.service /etc/systemd/system/burpi.service
+cp deploy/burpi.service deploy/burpi-update.service deploy/burpi-update.path /etc/systemd/system/
 
 echo "==> Service"
 systemctl daemon-reload
-systemctl enable --now burpi.service
+systemctl enable burpi-update.path
+systemctl start burpi-update.path
+systemctl enable burpi.service
+systemctl restart burpi.service
 sleep 2
 systemctl --no-pager --lines=5 status burpi.service || true
 
-cat <<EOF
+cat <<EOT
 
 BurPi is installed.
   UI:      http://$(hostname -I | awk '{print $1}'):8080
   Profile: /etc/burpi/config.toml  (edit, then: sudo systemctl restart burpi)
   Logs:    journalctl -u burpi -f
+  Updates: Settings > Software in the UI (log: journalctl -u burpi-update)
 
 For the full-screen touch UI, see docs/install.md ("Kiosk mode").
-EOF
+EOT

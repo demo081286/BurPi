@@ -22,6 +22,7 @@ from .config import Settings
 from .control.kettle import Kettle
 from .hal import build_hardware
 from .safety import Safety
+from .updater import CHANNELS, Updater
 
 log = logging.getLogger(__name__)
 
@@ -96,6 +97,8 @@ class Brewery:
         if not self.recipes.list() and REPO_RECIPES.is_dir():
             for p in REPO_RECIPES.glob("*.json"):
                 shutil.copy(p, self.recipes.folder / p.name)
+
+        self.updater = Updater(config.get("update"), self.data_dir)
 
         self.session: Session | None = None
         self._session_path = self.data_dir / "session.json"
@@ -379,6 +382,34 @@ class Brewery:
                     k.pid.set_gains(kp, ki, kd)
                     saved[kid] = {"kp": kp, "ki": ki, "kd": kd}
                 self.settings.set("pid", saved)
+
+    # --- software updates -------------------------------------------------
+    @property
+    def update_channel(self) -> str:
+        default = self.config.get("update", {}).get("channel", "stable")
+        ch = self.settings.get("update_channel", default)
+        return ch if ch in CHANNELS else "stable"
+
+    def update_info(self, refresh: bool = False) -> dict:
+        return self.updater.check(self.update_channel, force=refresh)
+
+    def set_update_channel(self, channel: str) -> None:
+        if channel not in CHANNELS:
+            raise CommandError(f"Channel must be one of {', '.join(CHANNELS)}")
+        with self.lock:
+            self.settings.set("update_channel", channel)
+
+    def request_update(self, tag: str) -> None:
+        with self.lock:
+            if self.session and self.session.active:
+                raise CommandError("Finish or stop the brew before updating")
+            if any(k.output > 0 for k in self.kettles.values()):
+                raise CommandError("Switch the heaters off before updating")
+        try:
+            self.updater.request_install(tag)
+        except ValueError as exc:
+            raise CommandError(str(exc)) from None
+        self._emit("update_requested", tag=tag)
 
     def sim_command(self, kid: str, dry: bool | None = None, disconnected: bool | None = None,
                     water_c: float | None = None) -> None:

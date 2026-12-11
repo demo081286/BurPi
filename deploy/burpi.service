@@ -7,7 +7,7 @@ Type=notify
 NotifyAccess=main
 User=burpi
 SupplementaryGroups=gpio spi
-WorkingDirectory=/opt/burpi
+WorkingDirectory=/opt/burpi/current
 StateDirectory=burpi
 Environment=PYTHONUNBUFFERED=1
 ExecStart=/usr/bin/python3 -m burpi --config /etc/burpi/config.toml --data-dir /var/lib/burpi

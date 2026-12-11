@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for BurPi update requests from the web UI
+
+[Path]
+# BurPi (running as user burpi) writes this file when you press "Update" in Settings.
+PathExists=/var/lib/burpi/update-request.json
+
+[Install]
+WantedBy=multi-user.target
