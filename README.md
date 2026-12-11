@@ -21,7 +21,7 @@ CraftBeerPi showed that people want this. BurPi aims to make it feel like a fini
 
 ## Status
 
-`v0.1` — first working version. Single-vessel breweries: one kettle, any number of heating elements and pumps.
+`v0.2` — single-vessel breweries: one kettle, any number of heating elements and pumps. Updates from the UI (stable and beta channels).
 
 | | |
 |---|---|
@@ -32,6 +32,7 @@ CraftBeerPi showed that people want this. BurPi aims to make it feel like a fini
 | ✅ | BeerXML import (Brewfather, BeerSmith, Brewer's Friend, …) and an on-screen recipe editor |
 | ✅ | Live UI over Server-Sent Events, Norwegian and English |
 | ✅ | Session recovery after restart, CSV logs of every brew |
+| ✅ | API limited to the local network, one-tap updates from GitHub Releases with automatic rollback |
 | ✅ | Drivers: MAX31865 (PT100/PT1000), DS18B20, GPIO relays/SSRs, simulator |
 | 🔜 | PID autotune, fermentation control, multi-vessel (HERMS/RIMS), notifications to phone, Brewfather sync |
 
