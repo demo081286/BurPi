@@ -8,8 +8,7 @@ import signal
 import threading
 from pathlib import Path
 
-from .app import Brewery
-from .config import load_config
+from .runtime import Runtime
 from .server import make_server
 
 DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "config" / "braumeister-plus-50.toml"
@@ -28,13 +27,12 @@ def main(argv: list[str] | None = None) -> None:
 
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    cfg = load_config(args.config)
-    simulate = args.sim or cfg.get("simulator", {}).get("enabled", False)
-    bcfg = cfg["burpi"]
-    brewery = Brewery(cfg, simulate=simulate, speed=args.speed, data_dir=args.data_dir)
+    # The brewer chosen in the UI (Settings > Brewer) wins over the hardware in --config.
+    runtime = Runtime(args.config, data_dir=args.data_dir, cli_simulate=args.sim, speed=args.speed)
+    bcfg = runtime.brewery.config["burpi"]
     host = args.host or bcfg.get("host", "0.0.0.0")
     port = args.port or bcfg.get("port", 8080)
-    server = make_server(brewery, host, port)
+    server = make_server(host=host, port=port, runtime=runtime)
 
     def shutdown(*_):
         server.shutting_down = True
@@ -43,13 +41,14 @@ def main(argv: list[str] | None = None) -> None:
     signal.signal(signal.SIGTERM, shutdown)
     signal.signal(signal.SIGINT, shutdown)
 
-    brewery.start()
-    mode = f"SIMULATOR x{brewery.speed:g}" if simulate else "HARDWARE"
-    logging.info("BurPi running on http://%s:%s (%s, profile: %s)", host, port, mode, brewery.name)
+    runtime.start()
+    b = runtime.brewery
+    mode = f"SIMULATOR x{b.speed:g}" if b.simulate else "HARDWARE"
+    logging.info("BurPi running on http://%s:%s (%s, brewer: %s)", host, port, mode, b.name)
     try:
         server.serve_forever(poll_interval=0.5)
     finally:
-        brewery.close()
+        runtime.close()
         server.server_close()
         logging.info("BurPi stopped; all outputs off")
 

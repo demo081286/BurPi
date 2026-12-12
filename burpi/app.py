@@ -55,8 +55,11 @@ class Brewery:
     LOG_EVERY_S = 10.0
 
     def __init__(self, config: dict, simulate: bool = False, speed: float = 1.0,
-                 data_dir: str | Path | None = None):
+                 data_dir: str | Path | None = None, brewer_id: str = "site"):
         self.config = config
+        self.brewer_id = brewer_id
+        # PID gains tuned in the UI belong to one brewer; "pid" is the site profile's (as before).
+        self._pid_key = "pid" if brewer_id == "site" else f"pid@{brewer_id}"
         self.simulate = simulate
         self.speed = max(1.0, float(speed)) if simulate else 1.0
         bcfg = config.get("burpi", {})
@@ -76,7 +79,7 @@ class Brewery:
             k = Kettle(kc, self.hw.sensors[kc["sensor"]],
                        [self.hw.heaters[h] for h in kc.get("heaters", [])],
                        [self.hw.switches[p] for p in kc.get("pumps", [])])
-            gains = self.settings.get("pid", {}).get(k.id)
+            gains = self.settings.get(self._pid_key, {}).get(k.id)
             if gains:
                 k.pid.set_gains(gains["kp"], gains["ki"], gains["kd"])
             self.kettles[k.id] = k
@@ -129,6 +132,7 @@ class Brewery:
                 k.all_off()
             self._persist_session(force=True)
             self.hw.close()
+            self.changed.notify_all()  # live streams notice and reconnect
 
     def _loop(self) -> None:
         next_t = time.monotonic()
@@ -261,6 +265,7 @@ class Brewery:
             "version": __version__,
             "seq": self.seq,
             "name": self.name,
+            "brewer": self.brewer_id,
             "simulate": self.simulate,
             "speed": self.speed,
             "language": self.language,
@@ -396,7 +401,7 @@ class Brewery:
                 self.language = data["language"]
                 self.settings.set("language", self.language)
             if "pid" in data:
-                saved = self.settings.get("pid", {})
+                saved = self.settings.get(self._pid_key, {})
                 for kid, g in data["pid"].items():
                     k = self._kettle(kid)
                     try:
@@ -407,7 +412,7 @@ class Brewery:
                         raise CommandError("PID values can't be negative")
                     k.pid.set_gains(kp, ki, kd)
                     saved[kid] = {"kp": kp, "ki": ki, "kd": kd}
-                self.settings.set("pid", saved)
+                self.settings.set(self._pid_key, saved)
 
     # --- software updates -------------------------------------------------
     @property

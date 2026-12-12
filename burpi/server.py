@@ -23,8 +23,16 @@ MAX_BODY = 2 * 1024 * 1024
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "BurPi"
-    brewery: Brewery  # set on the subclass in make_server()
-    access: AccessPolicy
+    access: AccessPolicy  # set on the subclass in make_server()
+
+    @property
+    def runtime(self):
+        return self.server.runtime
+
+    @property
+    def brewery(self) -> Brewery:
+        # Looked up per request: choosing another brewer in the UI replaces the Brewery.
+        return self.server.runtime.brewery
 
     def log_message(self, fmt, *args):  # quieter than the default
         log.debug("%s - %s", self.address_string(), fmt % args)
@@ -150,6 +158,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise CommandError("This recipe is being brewed right now")
             return self._send_json({"deleted": b.recipes.delete(p[1])})
 
+        if p[0] == "brewers":
+            return self._brewers(method, p[1:])
         if p[0] == "brewfather":
             return self._brewfather(method, p[1:])
 
@@ -193,6 +203,21 @@ class Handler(BaseHTTPRequestHandler):
 
         self._error(404, "Unknown endpoint")
 
+    def _brewers(self, method: str, p: list[str]) -> None:
+        rt = self.runtime
+        if method == "GET" and not p:
+            return self._send_json(rt.info())
+        if method == "GET" and len(p) == 1:
+            return self._send_json(rt.store.spec(p[0]))
+        if method == "POST" and p == ["activate"]:
+            data = self._json_body()
+            return self._send_json(rt.activate(str(data.get("brewer", "")), bool(data.get("simulate"))))
+        if method == "POST" and len(p) <= 1:
+            return self._send_json(rt.save(self._json_body(), p[0] if p else None))
+        if method == "DELETE" and len(p) == 1:
+            return self._send_json(rt.delete(p[0]))
+        self._error(404, "Unknown endpoint")
+
     def _brewfather(self, method: str, p: list[str]) -> None:
         bf = self.brewery.brewfather
         q = parse_qs(urlparse(self.path).query)
@@ -231,6 +256,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _stream(self) -> None:
         b = self.brewery
+        rt = self.runtime
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-store")
@@ -240,9 +266,10 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(b"retry: 2000\n\n")
         last_seq = -1
         last_sent = 0.0
-        while not self.server.shutting_down:
+        while not self.server.shutting_down and rt.brewery is b:
             with b.changed:
-                b.changed.wait_for(lambda: b.seq != last_seq or self.server.shutting_down, timeout=15)
+                b.changed.wait_for(lambda: b.seq != last_seq or self.server.shutting_down or rt.brewery is not b,
+                                   timeout=15)
                 if b.seq == last_seq:
                     payload = None
                 elif time.monotonic() - last_sent < 0.9:
@@ -269,7 +296,15 @@ class BurPiServer(ThreadingHTTPServer):
     shutting_down = False
 
 
-def make_server(brewery: Brewery, host: str = "0.0.0.0", port: int = 8080) -> BurPiServer:
-    access = AccessPolicy(brewery.config.get("security"))
-    handler = type("BoundHandler", (Handler,), {"brewery": brewery, "access": access})
-    return BurPiServer((host, port), handler)
+def make_server(brewery: Brewery | None = None, host: str = "0.0.0.0", port: int = 8080,
+                runtime=None) -> BurPiServer:
+    """Serve one fixed ``brewery``, or a ``runtime`` (burpi.runtime.Runtime) that can switch brewers."""
+    from .runtime import FixedRuntime  # noqa: PLC0415 - runtime imports this module's siblings
+
+    runtime = runtime or FixedRuntime(brewery)
+    # Network rules come from the site profile and don't change when the brewer does.
+    access = AccessPolicy(runtime.brewery.config.get("security"))
+    handler = type("BoundHandler", (Handler,), {"access": access})
+    server = BurPiServer((host, port), handler)
+    server.runtime = runtime
+    return server
