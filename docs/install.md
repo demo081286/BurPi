@@ -49,6 +49,13 @@ If you added `/opt/burpi/kiosk.sh` to `~/.config/labwc/autostart` or `~/.config/
 by hand on an older version, you can remove that line. It does no harm either: the script only
 starts one browser.
 
+### Welcome screen
+
+The first time BurPi starts after `deploy/install.sh` (a new install or a reinstall), the touch
+screen shows a welcome screen: choose the language, then join a WiFi network (or skip it if the
+Pi is on a cable). Both can be changed later under **Settings**. It steps aside while a brew
+runs, an element is on or a fault is active, so it never hides those.
+
 ### Network and WiFi
 
 The top bar shows the kettle temperature next to the clock (current / set; the current value turns
@@ -87,6 +94,11 @@ Press **Check for updates**, then **Update**. BurPi refuses while a brew is runn
 is on. The update downloads the release from GitHub, checks that it starts with your profile,
 switches over and restarts BurPi. If the new version doesn't answer within 60 seconds, BurPi goes
 back to the previous version on its own. Follow along with `journalctl -u burpi-update -f`.
+
+After an update, every open screen reloads and shows **What's new**: the release notes of each
+release since the version that was last shown, newest first. The list scrolls with a finger on the
+touch screen. Press **Got it** to go back to the start screen. The notes come from GitHub, so BurPi
+needs internet access to show them.
 
 Each version lives in `/opt/burpi/releases/`, and `/opt/burpi/current` points at the one that
 runs. The last three are kept. Your profile in `/etc/burpi/config.toml` and your recipes, logs and

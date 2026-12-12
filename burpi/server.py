@@ -168,6 +168,13 @@ class Handler(BaseHTTPRequestHandler):
         if p[0] == "network":
             return self._network(method, p[1:])
 
+        if route == ("GET", "whats_new") and len(p) == 1:
+            return self._send_json(b.whats_new())
+        if route == ("POST", "welcome") and len(p) == 2 and p[1] == "done":
+            b.finish_welcome()
+            with b.lock:
+                return self._send_json(b.snapshot())
+
         if route == ("GET", "update") and len(p) == 1:
             refresh = parse_qs(urlparse(self.path).query).get("refresh") == ["1"]
             return self._send_json(b.update_info(refresh=refresh))

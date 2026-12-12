@@ -248,7 +248,11 @@ function chipFor(k, sess) {
   return { cls: "", text: t("mode_off") };
 }
 
+let pageVersion = null;
 function render(snap) {
+  // BurPi was updated (maybe from another screen): load the new UI, which then shows what's new.
+  if (pageVersion && snap.version !== pageVersion) { location.reload(); return; }
+  pageVersion = snap.version;
   const first = !S;
   S = snap;
   if (snap.temp_unit && snap.temp_unit !== unit) { unit = snap.temp_unit; localStorage.setItem("burpi.unit", unit); settingsKey = ""; timelineKey = ""; }
@@ -296,6 +300,7 @@ function render(snap) {
   renderSettings(snap);
   renderTopTemp(k);
   renderNetwork(snap.network);
+  syncWelcome(snap);
   drawChart(snap.speed);
 }
 
@@ -1051,17 +1056,20 @@ function renderAutotune(kt) {
 }
 $("#lang-select").append(...LANGUAGES.map((l) => el("option", { value: l.code }, l.name)));
 $("#lang-select").value = lang;
-$("#lang-select").addEventListener("change", (e) => {
-  lang = e.target.value;
+function setLang(code) {
+  lang = code;
   localStorage.setItem("burpi.lang", lang);
   applyStrings();
   timelineKey = "";
+  $("#lang-select").value = lang;
   renderUpdate();
   renderBfSettings();
   renderBrewers();
   if (S) renderNetwork(S.network);
-  api("settings", { language: lang });
-});
+  renderWelcome();
+  return api("settings", { language: lang });
+}
+$("#lang-select").addEventListener("change", (e) => setLang(e.target.value));
 
 $$("#unit-seg button").forEach((b) => b.addEventListener("click", () => {
   unit = b.dataset.unit;
@@ -1443,6 +1451,113 @@ $$("#channel-seg button").forEach((b) => b.addEventListener("click", async () =>
   upd = await api("update/channel", { channel: b.dataset.channel });
   renderUpdate();
 }));
+
+// ---------------------------------------------------------------- welcome & what's new
+// First run (or a reinstall): choose a language, then set up WiFi. After an upgrade the page
+// reloads and shows the release notes instead. Never shown over a running brew or a fault.
+let wel = null, welKey = "";
+function syncWelcome(snap) {
+  const busy = (snap.session && snap.session.active) || snap.faults.length || snap.kettles.some((k) => k.output > 0 || k.mode === "autotune");
+  const want = busy ? null : snap.welcome;
+  if (!want) {
+    if (wel && !snap.welcome) { wel = null; $("#welcome").hidden = true; }
+    else if (wel && busy) $("#welcome").hidden = true;
+    return;
+  }
+  if (!wel || wel.kind !== want) {
+    wel = { kind: want, step: 0, notes: null };
+    welKey = "";
+    if (want === "whats_new") loadWhatsNew();
+  }
+  $("#welcome").hidden = false;
+  renderWelcome();
+}
+async function loadWhatsNew() {
+  try { wel.notes = await api("whats_new"); } catch { wel.notes = { releases: [], error: "offline" }; }
+  welKey = "";
+  renderWelcome();
+}
+async function finishWelcome() {
+  wel = null;
+  $("#welcome").hidden = true;
+  try { render(await api("welcome/done", {})); } catch { /* the next update from BurPi brings it back */ }
+}
+// GitHub's generated release notes, as plain elements: headings, lists and text. Links and the
+// "Full Changelog" compare link point to pages a kiosk can't open, so they become plain text.
+function releaseNotes(body) {
+  const out = [];
+  let list = null;
+  const clean = (s) => s
+    .replace(/ by @[\w-]+(?= in https?:)/g, "")
+    .replace(/ in https?:\/\/\S+\/pull\/(\d+)/g, " (#$1)")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/\*\*|__|`/g, "")
+    .trim();
+  for (const raw of (body || "").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (/^\**full changelog\**/i.test(line)) continue;
+    const item = line.match(/^[-*+]\s+(.*)$/);
+    if (item) {
+      if (!list) { list = el("ul"); out.push(list); }
+      list.append(el("li", {}, clean(item[1])));
+      continue;
+    }
+    list = null;
+    if (!line) continue;
+    const head = line.match(/^#{1,6}\s+(.*)$/);
+    out.push(head ? el("h4", {}, clean(head[1])) : el("p", {}, clean(line)));
+  }
+  return out;
+}
+function renderWelcome() {
+  const box = $("#welcome");
+  if (!wel || box.hidden) return;
+  const n = S ? S.network : null;
+  const key = `${lang}:${wel.kind}:${wel.step}:${wel.notes ? 1 : 0}:${wel.step === 1 && n ? JSON.stringify([n.available, n.wifi.present, n.ethernet.connected, n.wifi.connected, n.wifi.ssid]) : ""}`;
+  if (key === welKey) return;
+  welKey = key;
+  if (wel.kind === "whats_new") {
+    const notes = wel.notes;
+    let content;
+    if (!notes) content = [el("p", { class: "muted" }, t("whats_new_loading"))];
+    else if (!notes.releases.length) content = [el("p", { class: "muted" }, notes.error ? t("whats_new_offline") : t("whats_new_empty"))];
+    else content = notes.releases.map((r) => el("section", { class: "wn-release" },
+      el("h3", {}, r.tag_name, r.published_at ? el("span", { class: "muted small" }, ` · ${new Date(r.published_at).toLocaleDateString(locale())}`) : null),
+      ...releaseNotes(r.body)));
+    box.replaceChildren(el("div", { class: "welcome-card wn" },
+      el("div", { class: "eyebrow" }, "BurPi"),
+      el("h2", {}, t("whats_new_title", { version: S ? S.version : "" })),
+      el("div", { class: "wn-notes" }, ...content),
+      el("div", { class: "welcome-actions" }, el("button", { class: "btn btn-primary btn-xl", onclick: finishWelcome }, t("whats_new_ok")))));
+    return;
+  }
+  const steps = el("div", { class: "eyebrow" }, t("welcome_step", { n: wel.step + 1, total: 2 }));
+  if (wel.step === 0) {
+    box.replaceChildren(el("div", { class: "welcome-card" }, steps,
+      el("h2", {}, t("welcome_title")),
+      el("p", { class: "muted" }, t("welcome_lang")),
+      el("div", { class: "lang-grid" }, ...LANGUAGES.map((l) =>
+        el("button", { class: `lang-btn ${l.code === lang ? "on" : ""}`, lang: l.code, onclick: () => setLang(l.code) }, l.name))),
+      el("div", { class: "welcome-actions" },
+        el("button", { class: "btn btn-primary btn-xl", onclick: () => { wel.step = 1; renderWelcome(); } }, t("welcome_next")))));
+    return;
+  }
+  let status;
+  if (!n || !n.available) status = el("p", { class: "muted" }, t("net_unavailable"));
+  else if (n.wifi.connected) status = el("p", { class: "notice ok" }, t("net_connected_to", { ssid: n.wifi.ssid || t("net_wifi") }));
+  else if (n.ethernet.connected) status = el("p", { class: "notice ok" }, `${t("net_ethernet")} · ${t("net_connected")}`);
+  else status = null;
+  const online = n && (n.wifi.connected || n.ethernet.connected);
+  box.replaceChildren(el("div", { class: "welcome-card" }, steps,
+    el("h2", {}, t("welcome_net_title")),
+    el("p", { class: "muted" }, t("welcome_net_text")),
+    status,
+    n && n.available && n.wifi.present ? el("button", { class: `btn ${online ? "btn-secondary" : "btn-primary"} btn-xl`, onclick: openWifi }, t("net_setup_wifi")) : null,
+    el("div", { class: "welcome-actions" },
+      el("button", { class: "btn btn-ghost", onclick: () => { wel.step = 0; renderWelcome(); } }, t("welcome_back")),
+      el("button", { class: `btn ${online ? "btn-primary" : "btn-ghost"} btn-xl`, onclick: finishWelcome }, online ? t("welcome_finish") : t("welcome_skip")))));
+}
 
 // ---------------------------------------------------------------- navigation & global
 function go(v) {

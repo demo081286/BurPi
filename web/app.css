@@ -326,3 +326,25 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 36px;
 .bf-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 #done-panel:has(.bf-done:not([hidden])) { justify-content: flex-start; overflow-y: auto; }
 #done-panel:has(.bf-done:not([hidden])) .done-icon { display: none; }
+
+/* Welcome (first run) and what's new (after an upgrade): full screen, above the app but below
+   the WiFi setup, dialogs and alerts. */
+.welcome { position: fixed; inset: 0; z-index: 44; background: var(--bg); display: flex; justify-content: center; padding: 24px; }
+.welcome-card { width: min(760px, 100%); display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
+.welcome-card h2 { font-size: 32px; }
+.welcome-card .notice.ok { background: rgba(61, 220, 151, .13); color: var(--ok); }
+.welcome-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: auto; padding-top: 8px; }
+.welcome-actions .btn-xl { min-width: 220px; }
+.lang-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.lang-btn { min-height: var(--tap); border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 18px; font-weight: 600; cursor: pointer; }
+.lang-btn.on { border-color: var(--amber); background: var(--amber-soft); }
+/* The release notes scroll by finger on the touch screen; the heading and button stay put. */
+.welcome-card.wn { overflow: hidden; }
+.wn-notes { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 20px 16px; }
+.wn-notes::-webkit-scrollbar { width: 10px; }
+.wn-notes::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 99px; }
+.wn-release h3 { font-size: 22px; margin: 16px 0 6px; }
+.wn-release h4 { font-size: 17px; margin: 14px 0 4px; color: var(--amber); }
+.wn-release p, .wn-release li { font-size: 17px; line-height: 1.5; color: var(--text); }
+.wn-release ul { margin: 4px 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+@media (max-width: 760px) { .welcome { padding: 14px; } .welcome-actions .btn-xl { min-width: 0; flex: 1; } }
