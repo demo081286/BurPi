@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -29,3 +30,27 @@ def test_kiosk_autostart_entry_runs_the_installed_script():
     assert "Exec=/opt/burpi/kiosk.sh" in entry
     install = (ROOT / "deploy" / "install.sh").read_text()
     assert "/etc/xdg/autostart/burpi-kiosk.desktop" in install
+
+
+def test_plymouth_theme_is_complete():
+    theme = ROOT / "deploy" / "plymouth" / "burpi"
+    conf = (theme / "burpi.plymouth").read_text()
+    assert "ModuleName=script" in conf
+    assert "ScriptFile=/usr/share/plymouth/themes/burpi/burpi.script" in conf
+    # Every image the script loads must exist and be copied by install-splash.sh.
+    script = (theme / "burpi.script").read_text()
+    images = re.findall(r'Image\("([^"]+)"\)', script)
+    assert images
+    installer = (ROOT / "deploy" / "install-splash.sh").read_text()
+    for name in images + ["burpi.plymouth", "burpi.script"]:
+        assert (theme / name).is_file(), name
+        assert f"plymouth/burpi/{name}" in installer, f"install-splash.sh does not copy {name}"
+    for name in images:
+        assert (theme / name).read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", f"{name} is not a PNG"
+
+
+def test_install_runs_the_splash_installer_without_failing_the_install():
+    install = (ROOT / "deploy" / "install.sh").read_text()
+    # A splash problem must never stop BurPi itself from being installed.
+    assert "elif ./deploy/install-splash.sh; then" in install
+    assert 'BURPI_SPLASH:-1' in install

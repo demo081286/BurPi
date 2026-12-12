@@ -1,0 +1,84 @@
+# BurPi boot splash (Plymouth script theme).
+# logo.png is rendered from logo.svg in this folder; dot.png is one dot of the loading animation.
+
+# Same background as the web UI (--bg: #0e1014).
+Window.SetBackgroundTopColor(0.055, 0.063, 0.078);
+Window.SetBackgroundBottomColor(0.055, 0.063, 0.078);
+
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+
+# The logo takes at most half the width and 45 % of the height, so it also fits a 800x480 panel.
+logo_image = Image("logo.png");
+scale = Math.Min(screen_w * 0.5 / logo_image.GetWidth(), screen_h * 0.45 / logo_image.GetHeight());
+if (scale > 1) scale = 1;
+logo_image = logo_image.Scale(logo_image.GetWidth() * scale, logo_image.GetHeight() * scale);
+logo = Sprite(logo_image);
+logo_x = Window.GetX() + screen_w / 2 - logo_image.GetWidth() / 2;
+logo_y = Window.GetY() + screen_h / 2 - logo_image.GetHeight() / 2 - screen_h * 0.04;
+logo.SetPosition(logo_x, logo_y, 10);
+logo.SetOpacity(0);
+
+# Three amber dots under the logo that rise and fade in turn, like bubbles.
+dot_image = Image("dot.png");
+dot_size = Math.Int(Math.Max(8, 18 * scale));
+dot_image = dot_image.Scale(dot_size, dot_size);
+dot_gap = dot_size * 2;
+dots_y = logo_y + logo_image.GetHeight() + screen_h * 0.06;
+i = 0;
+while (i < 3) {
+  dot[i] = Sprite(dot_image);
+  dot[i].SetPosition(Window.GetX() + screen_w / 2 + (i - 1) * dot_gap - dot_size / 2, dots_y, 10);
+  dot[i].SetOpacity(0);
+  i = i + 1;
+}
+
+frame = 0;
+fun refresh_callback() {
+  frame = frame + 1;
+  # Fade the logo in over the first second (the callback runs about 50 times a second).
+  fade = Math.Min(frame / 50, 1);
+  logo.SetOpacity(fade);
+  j = 0;
+  while (j < 3) {
+    wave = (Math.Sin(frame * 0.12 - j * 2.1) + 1) / 2;
+    wave = wave * wave * wave;
+    dot[j].SetY(dots_y - wave * dot_size * 0.8);
+    dot[j].SetOpacity(fade * (0.25 + 0.75 * wave));
+    j = j + 1;
+  }
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+# Boot messages (for example fsck progress), shown small at the bottom.
+message_sprite = Sprite();
+message_sprite.SetPosition(Window.GetX() + screen_w * 0.05, Window.GetY() + screen_h * 0.9, 10);
+fun message_callback(text) {
+  message_sprite.SetImage(Image.Text(text, 0.6, 0.63, 0.68));
+}
+Plymouth.SetMessageFunction(message_callback);
+
+# Password prompt (only used if the system asks for one, e.g. an encrypted disk).
+prompt_sprite = Sprite();
+bullets_sprite = Sprite();
+fun display_password_callback(prompt, bullets) {
+  prompt_image = Image.Text(prompt, 0.95, 0.94, 0.91);
+  prompt_sprite.SetImage(prompt_image);
+  prompt_sprite.SetPosition(Window.GetX() + screen_w / 2 - prompt_image.GetWidth() / 2, dots_y + dot_size * 3, 10);
+  stars = "";
+  k = 0;
+  while (k < bullets) {
+    stars = stars + "*";
+    k = k + 1;
+  }
+  bullets_image = Image.Text(stars, 0.96, 0.65, 0.14);
+  bullets_sprite.SetImage(bullets_image);
+  bullets_sprite.SetPosition(Window.GetX() + screen_w / 2 - bullets_image.GetWidth() / 2, dots_y + dot_size * 3 + prompt_image.GetHeight() * 1.5, 10);
+}
+Plymouth.SetDisplayPasswordFunction(display_password_callback);
+
+fun display_normal_callback() {
+  prompt_sprite.SetImage(Image.Text("", 0, 0, 0));
+  bullets_sprite.SetImage(Image.Text("", 0, 0, 0));
+}
+Plymouth.SetDisplayNormalFunction(display_normal_callback);

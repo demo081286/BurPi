@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/logo-on-dark.png">
+  <img src="docs/img/logo-on-light.png" alt="BurPi" width="300">
+</picture>
+
 # BurPi 🍺
 
 **Give your electric all-in-one brewer a better brain.**
