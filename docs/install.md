@@ -9,8 +9,8 @@ git clone https://github.com/<you>/burpi && cd burpi
 sudo ./deploy/install.sh config/braumeister-plus-50.toml
 ```
 
-This installs the packages BurPi needs (`python3-gpiozero`, `python3-spidev`), enables SPI and
-1-wire, copies BurPi to `/opt/burpi`, puts your profile in `/etc/burpi/config.toml` and starts the
+This installs the packages BurPi needs (`python3-gpiozero`, `python3-spidev`), enables SPI,
+1-wire and I2C, copies BurPi to `/opt/burpi`, puts your profile in `/etc/burpi/config.toml` and starts the
 `burpi` systemd service. Open `http://<pi-address>:8080` from any device on the network.
 
 Useful commands:

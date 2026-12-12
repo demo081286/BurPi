@@ -31,9 +31,11 @@ BUILTIN_DIR = Path(__file__).resolve().parent.parent / "config"
 SELECTION_FILE = "brewer.json"
 SITE = "site"
 
-# BCM pins that can drive an SSR or relay. 2/3 are I2C, 7-11 are SPI0 (MAX31865), 4 is 1-wire.
+# BCM pins that can drive an SSR or relay. 2/3 are I2C (ADS1115 for NTC probes),
+# 7-11 are SPI0 (MAX31865), 4 is 1-wire.
 USABLE_PINS = range(2, 28)
 SPI_PINS = {7, 8, 9, 10, 11}
+I2C_PINS = {2, 3}
 ONEWIRE_PIN = 4
 MAX_HEATERS = 4
 MAX_PUMPS = 4
@@ -111,8 +113,17 @@ def validate_spec(spec: dict) -> dict:
                                              "Reference resistor"),
                         "wires": wires, "spi_device": int(_num(sensor, "spi_device", 0, 0, 1, "SPI device"))}
         reserved = {p: "SPI (MAX31865)" for p in SPI_PINS}
+    elif driver == "ntc":
+        address = int(_num(sensor, "i2c_address", 0x48, 0x48, 0x4B, "ADS1115 address"))
+        clean_sensor = {"driver": "ntc",
+                        "r25": _num(sensor, "r25", 10000, 1000, 500000, "Thermistor resistance at 25 °C"),
+                        "beta": _num(sensor, "beta", 3950, 2000, 6000, "Thermistor B value"),
+                        "series_resistor": _num(sensor, "series_resistor", 10000, 1000, 500000, "Series resistor"),
+                        "channel": int(_num(sensor, "channel", 0, 0, 3, "ADS1115 channel")),
+                        "i2c_address": address}
+        reserved = {p: "I2C (ADS1115)" for p in I2C_PINS}
     else:
-        raise BrewerError("Sensor must be a DS18B20 or a MAX31865 (PT100/PT1000)")
+        raise BrewerError("Sensor must be a DS18B20, a MAX31865 (PT100/PT1000) or an NTC thermistor (ADS1115)")
     clean_sensor["offset_c"] = _num(sensor, "offset_c", 0, -10, 10, "Sensor offset")
 
     used: dict[int, str] = {}
@@ -173,6 +184,8 @@ def spec_to_profile(spec: dict) -> dict:
     sensor = {"id": "kettle_temp", "name": "Kettle", **spec["sensor"]}
     if sensor["driver"] == "max31865":
         sensor.setdefault("spi_bus", 0)
+    if sensor["driver"] == "ntc":
+        sensor.setdefault("i2c_bus", 1)
     actors = []
     for i, h in enumerate(spec["heaters"], 1):
         actors.append({"id": f"heater_{i}", "name": h["name"], "kind": "heater", "driver": "gpio",
@@ -201,8 +214,11 @@ def profile_to_spec(cfg: dict) -> dict | None:
     if any(a.get("driver") != "gpio" for a in actors.values()):
         return None
     s = dict(cfg["sensors"][0])
+    if s.get("steinhart") or s.get("supply_v", 3.3) != 3.3 or s.get("i2c_bus", 1) != 1:
+        return None  # NTC settings the UI form doesn't have; copy the TOML file instead
     sensor = {key: s[key] for key in ("driver", "address", "rtd_nominal", "ref_resistor", "wires",
-                                      "spi_device", "offset_c") if key in s}
+                                      "spi_device", "r25", "beta", "series_resistor", "channel",
+                                      "i2c_address", "offset_c") if key in s}
     heaters = [actors[h] for h in k.get("heaters", [])]
     return {
         "name": cfg.get("burpi", {}).get("name", k.get("name", "")),

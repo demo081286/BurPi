@@ -3,14 +3,17 @@
 * ``ds18b20``  - the classic 1-wire probe, read through the Linux kernel driver.
 * ``max31865`` - PT100/PT1000 RTD amplifier on SPI (Adafruit, generic boards).
   This is what you want for a Braumeister, which has a PT1000 in the kettle.
+* ``ntc``      - NTC thermistor (the stock probe of many budget all-in-one brewers)
+  in a voltage divider, read by an ADS1115 ADC on I2C.
 
-Both read in a background thread so a slow or hung bus never blocks the
+All of them read in a background thread so a slow or hung bus never blocks the
 control loop; ``read()`` returns ``None`` when the value is missing or stale,
 and the safety layer turns that into a fault.
 """
 
 from __future__ import annotations
 
+import fcntl
 import glob
 import logging
 import math
@@ -156,5 +159,139 @@ class MAX31865(PolledSensor):
         super().close()
         try:
             self._spi.close()
+        except Exception:  # pragma: no cover
+            pass
+
+
+# --- NTC thermistor via ADS1115 ----------------------------------------------------
+
+def ntc_resistance(volts: float, supply_v: float, series_resistor: float) -> float | None:
+    """Thermistor resistance from the divider voltage, or None for an open or shorted probe.
+
+    Divider: supply -> series resistor -> (ADC input) -> NTC -> GND.
+    """
+    if supply_v <= 0 or not 0.01 * supply_v < volts < 0.99 * supply_v:
+        return None
+    return series_resistor * volts / (supply_v - volts)
+
+
+def ntc_to_c(resistance: float, r25: float, beta: float,
+             steinhart: tuple[float, float, float] | None = None) -> float:
+    """Thermistor resistance to degrees C, with the B equation or Steinhart-Hart (a, b, c)."""
+    ln_r = math.log(resistance)
+    if steinhart:
+        a, b, c = steinhart
+        inv_t = a + b * ln_r + c * ln_r ** 3
+    else:
+        inv_t = 1.0 / 298.15 + (ln_r - math.log(r25)) / beta
+    return 1.0 / inv_t - 273.15
+
+
+class I2CDevice:
+    """Raw I2C access through /dev/i2c-N (standard library only)."""
+
+    I2C_SLAVE = 0x0703
+
+    def __init__(self, bus: int, address: int):
+        self._fd = os.open(f"/dev/i2c-{bus}", os.O_RDWR)
+        try:
+            fcntl.ioctl(self._fd, self.I2C_SLAVE, address)
+        except OSError:
+            os.close(self._fd)
+            raise
+
+    def write(self, data: bytes) -> None:
+        os.write(self._fd, data)
+
+    def read(self, n: int) -> bytes:
+        return os.read(self._fd, n)
+
+    def close(self) -> None:
+        os.close(self._fd)
+
+
+# One lock per ADS1115: sensors on different channels of the same chip must not start
+# conversions over each other.
+_adc_locks: dict[tuple[int, int], threading.Lock] = {}
+_adc_locks_guard = threading.Lock()
+
+
+def _adc_lock(bus: int, address: int) -> threading.Lock:
+    with _adc_locks_guard:
+        return _adc_locks.setdefault((bus, address), threading.Lock())
+
+
+class ADS1115NTC(PolledSensor):
+    """NTC thermistor in a voltage divider, read by an ADS1115 (16-bit ADC on I2C).
+
+    Wire the divider from the same 3.3 V rail that powers the ADS1115:
+    3.3 V -> ``series_resistor`` -> AINx -> thermistor -> GND.
+    Common probes are 10 kOhm (B 3950 or 3435), 50 kOhm and 100 kOhm (B 3950) at 25 C;
+    use a series resistor of about the same value as the thermistor.
+    """
+
+    REG_CONVERSION = 0x00
+    REG_CONFIG = 0x01
+    FULL_SCALE_V = 4.096  # PGA setting used below; inputs must still stay below VDD
+
+    def __init__(self, id: str, name: str, i2c_bus: int = 1, i2c_address: int = 0x48,
+                 channel: int = 0, r25: float = 10000.0, beta: float = 3950.0,
+                 series_resistor: float = 10000.0, supply_v: float = 3.3,
+                 steinhart: tuple[float, float, float] | list[float] | None = None,
+                 offset_c: float = 0.0, device: I2CDevice | None = None, **kw):
+        if channel not in (0, 1, 2, 3):
+            raise ValueError("ADS1115 channel must be 0-3")
+        self.channel = channel
+        self.r25 = float(r25)
+        self.beta = float(beta)
+        self.series_resistor = float(series_resistor)
+        self.supply_v = float(supply_v)
+        self.steinhart = tuple(steinhart) if steinhart else None
+        self.offset_c = offset_c
+        self._lock = _adc_lock(i2c_bus, i2c_address)
+        self._dev = device or I2CDevice(i2c_bus, i2c_address)
+        super().__init__(id, name, **kw)
+
+    def _config_word(self) -> int:
+        return (0x8000                        # start a single conversion
+                | (0b100 + self.channel) << 12  # AINx against GND
+                | 0b001 << 9                    # PGA +-4.096 V
+                | 0x0100                        # single-shot mode
+                | 0b100 << 5                    # 128 samples/s
+                | 0b11)                         # comparator off
+
+    def read_volts(self) -> float | None:
+        with self._lock:
+            cfg = self._config_word()
+            self._dev.write(bytes([self.REG_CONFIG, cfg >> 8, cfg & 0xFF]))
+            for _ in range(20):  # one conversion takes ~8 ms at 128 SPS
+                time.sleep(0.005)
+                self._dev.write(bytes([self.REG_CONFIG]))
+                if self._dev.read(2)[0] & 0x80:
+                    break
+            else:
+                log.warning("ADS1115 %s: conversion did not finish", self.id)
+                return None
+            self._dev.write(bytes([self.REG_CONVERSION]))
+            msb, lsb = self._dev.read(2)
+        raw = (msb << 8) | lsb
+        if raw & 0x8000:
+            raw -= 0x10000
+        return raw * self.FULL_SCALE_V / 32768.0
+
+    def _measure(self) -> float | None:
+        volts = self.read_volts()
+        if volts is None:
+            return None
+        resistance = ntc_resistance(volts, self.supply_v, self.series_resistor)
+        if resistance is None:
+            log.warning("NTC %s reads %.3f V: probe open or shorted?", self.id, volts)
+            return None
+        return ntc_to_c(resistance, self.r25, self.beta, self.steinhart) + self.offset_c
+
+    def close(self) -> None:
+        super().close()
+        try:
+            self._dev.close()
         except Exception:  # pragma: no cover
             pass

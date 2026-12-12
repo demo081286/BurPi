@@ -28,10 +28,11 @@ Open the controller housing (unplugged!) and note:
 |---|---|---|
 | ~108 Ω | PT100 | Use a MAX31865 board (PT100 version, 430 Ω reference) |
 | ~1080 Ω | PT1000 | Use a MAX31865 board (PT1000 version, 4300 Ω reference) |
-| Anything else (often 10 kΩ or 50 kΩ) | NTC thermistor | Not supported yet. Fit a DS18B20 probe in a thermowell instead |
+| ~12.5 kΩ, ~62 kΩ or ~125 kΩ (often 10/50/100 kΩ types) | NTC thermistor | Keep it and read it with an ADS1115 board, see [sensors.md](sensors.md#ntc-thermistor-wiring-ads1115) |
 | Three wires to a small chip | DS18B20 | Connect it directly to the Pi |
 
-If in doubt, a stainless DS18B20 probe in a thermowell is the simplest choice and works in any
+[sensors.md](sensors.md#sensors-in-common-brewers) lists what is known about the sensors in
+common brewers. If in doubt, a stainless DS18B20 probe in a thermowell is the simplest choice and works in any
 kettle.
 
 ## 2. Remove the stock controller
