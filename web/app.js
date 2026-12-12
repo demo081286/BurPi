@@ -1131,7 +1131,9 @@ function renderNetwork(n) {
       el("button", { class: "btn btn-primary", disabled: !n.wifi.present, onclick: openWifi }, t("net_setup_wifi")),
       n.wifi.connected ? el("button", { class: "btn btn-ghost", onclick: disconnectWifi }, t("net_disconnect_wifi")) : null),
     el("div", { class: "eyebrow" }, t("net_priority")), prio,
-    el("p", { class: "muted small" }, t("net_priority_help")));
+    el("p", { class: "muted small" }, t("net_priority_help")),
+    n.error ? el("p", { class: "small bf-short" }, n.error) : null,
+    n.simulated ? el("p", { class: "muted small" }, t("net_simulated")) : null);
 }
 function setNetwork(n) {
   if (S) S.network = n;
@@ -1219,6 +1221,7 @@ function renderWifi() {
         el("span", { class: "w-meta" }, [n.active ? t("net_connected") : null, n.secure ? "🔒" : t("net_open")].filter(Boolean).join(" · ")));
     });
     content = [
+      S && S.network.simulated ? el("p", { class: "notice" }, t("net_simulated")) : null,
       wifiBusy === "scan" ? el("p", { class: "muted" }, t("net_scanning")) : !rows.length ? el("p", { class: "muted" }, t("net_no_networks")) : null,
       el("div", { class: "wifi-list" }, ...rows,
         el("button", { class: "wifi-row", onclick: () => pickWifi(null) }, el("span", { class: "w-name" }, `${t("net_hidden")} …`)))];

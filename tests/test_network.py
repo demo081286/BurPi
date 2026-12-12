@@ -7,6 +7,7 @@ import pytest
 
 from burpi.app import Brewery
 from burpi.config import Settings, load_config
+from burpi import network
 from burpi.network import (METRIC_OTHER, METRIC_PREFERRED, NetworkError, NetworkService, NmcliBackend,
                            default_route_iface, split_terse, validate_wifi)
 from burpi.server import make_server
@@ -121,7 +122,8 @@ def test_no_networkmanager_means_unavailable(tmp_path):
         net.scan()
 
 
-def test_network_api_in_simulator(tmp_path):
+def test_network_api_in_simulator(tmp_path, monkeypatch):
+    monkeypatch.setenv("BURPI_NETWORK", "sim")  # never the machine's real network in tests
     b = Brewery(load_config(PROFILE), simulate=True, data_dir=tmp_path)
     b.network.refresh()
     server = make_server(b, "127.0.0.1", 0)
@@ -156,3 +158,42 @@ def test_network_api_in_simulator(tmp_path):
     finally:
         server.shutdown()
         b.close()
+
+
+def test_real_network_is_used_whenever_networkmanager_is_there(monkeypatch):
+    monkeypatch.delenv("BURPI_NETWORK", raising=False)
+    monkeypatch.setattr(network.shutil, "which", lambda name: "/usr/bin/nmcli")
+    assert isinstance(network.choose_backend(simulate=True), NmcliBackend)  # simulator on a real Pi
+    assert isinstance(network.choose_backend(simulate=False), NmcliBackend)
+    monkeypatch.setattr(network.shutil, "which", lambda name: None)
+    assert isinstance(network.choose_backend(simulate=True), network.SimBackend)
+    assert network.choose_backend(simulate=False) is None
+    monkeypatch.setenv("BURPI_NETWORK", "off")
+    assert network.choose_backend(simulate=True) is None
+
+
+def test_wifi_radio_is_switched_on_before_scanning(routes, monkeypatch):
+    monkeypatch.setattr(network.time, "sleep", lambda s: None)
+
+    class RadioOff(FakeNmcli):
+        radio = False
+
+        def _run(self, *args, timeout=15):
+            if list(args) == ["-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device", "status"]:
+                return f"eth0:ethernet:connected:Wired\nwlan0:wifi:{'disconnected' if self.radio else 'unavailable'}:\n"
+            if list(args) == ["radio", "wifi", "on"]:
+                self.radio = True
+            return super()._run(*args, timeout=timeout)
+
+    nm = RadioOff(routes)
+    assert nm.scan()
+    assert ["radio", "wifi", "on"] in nm.calls
+
+
+def test_permission_errors_explain_the_fix(monkeypatch):
+    class P:
+        returncode, stdout = 1, ""
+        stderr = "Error: Failed to add/activate new connection: Not authorized to control networking."
+    monkeypatch.setattr(network.subprocess, "run", lambda *a, **kw: P())
+    with pytest.raises(NetworkError, match="polkit"):
+        NmcliBackend("nmcli").connect("Brewhouse", "hoppy-days")

@@ -6,8 +6,9 @@ joins one, and sets which link carries traffic when both Ethernet and WiFi are
 connected. That choice is made with route metrics: the preferred kind of link gets
 the lower metric, so the kernel sends traffic out through it.
 
-In the simulator a fake network is used instead, so a laptop's own network is
-never touched.
+The real network is used whenever NetworkManager is there, also in simulator
+mode (see ``choose_backend``). A fake network is only used in the simulator on
+machines without it.
 
 The ``burpi`` service user needs permission to change the network; the installer
 adds a polkit rule for that (``deploy/burpi-network.rules``).
@@ -20,6 +21,7 @@ import os
 import shutil
 import subprocess
 import threading
+import time
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -97,6 +99,13 @@ class NmcliBackend:
             raise NetworkError("The network did not answer in time") from None
         if p.returncode != 0:
             msg = (p.stderr or p.stdout).strip().removeprefix("Error:").strip()
+            low = msg.lower()
+            if "not authorized" in low or "insufficient privileges" in low or "permission denied" in low:
+                raise NetworkError("BurPi is not allowed to change the network. Run 'sudo ./deploy/install.sh' "
+                                   "once (it adds /etc/polkit-1/rules.d/50-burpi-network.rules), "
+                                   f"or update BurPi again. ({msg})")
+            if "networkmanager is not running" in low:
+                raise NetworkError("NetworkManager is not running on this system")
             raise NetworkError(msg or f"nmcli failed ({p.returncode})")
         return p.stdout
 
@@ -144,7 +153,22 @@ class NmcliBackend:
         st["primary"] = next((k for k in PRIORITIES if st[k].get("device") == iface and st[k]["connected"]), None)
         return st
 
+    def ensure_wifi_on(self) -> None:
+        """Raspberry Pi OS keeps the WiFi radio off until it's set up: switch it on if needed."""
+        wifi = [d for d in self.devices() if d["kind"] == "wifi"]
+        if not wifi:
+            raise NetworkError("No WiFi adapter found")
+        if all(d["state"] == "unavailable" for d in wifi):
+            self._run("radio", "wifi", "on")
+            for _ in range(10):  # the adapter takes a moment to come up
+                time.sleep(0.5)
+                if any(d["state"] != "unavailable" for d in self.devices() if d["kind"] == "wifi"):
+                    return
+            raise NetworkError("The WiFi adapter is switched off (rfkill). Set the WiFi country in "
+                               "'sudo raspi-config' > Localisation Options > WLAN Country, then try again")
+
     def scan(self) -> list[dict]:
+        self.ensure_wifi_on()
         try:
             rows = self._rows("-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "yes",
                               timeout=30)
@@ -164,6 +188,7 @@ class NmcliBackend:
     def connect(self, ssid: str, password: str, hidden: bool = False) -> None:
         # nmcli has no way to take the password on stdin for this command. It is only on
         # nmcli's command line while it runs, on a Pi that only the brewery uses.
+        self.ensure_wifi_on()
         args = ["--wait", "40", "device", "wifi", "connect", ssid]
         if password:
             args += ["password", password]
@@ -241,6 +266,28 @@ class SimBackend:
         self.priority = priority
 
 
+def choose_backend(simulate: bool):
+    """The real network whenever NetworkManager is there, also in simulator mode.
+
+    The network belongs to the Pi, not to the brewer: someone trying BurPi in the simulator on
+    the real Pi (no sensors wired up yet) still needs to set up WiFi. The fake network is only
+    used in the simulator on machines without NetworkManager. ``BURPI_NETWORK=sim|nmcli|off``
+    overrides this (tests, development on a laptop whose network should be left alone).
+    """
+    choice = os.environ.get("BURPI_NETWORK", "").strip().lower()
+    nmcli = shutil.which("nmcli")
+    if choice == "off":
+        return None
+    if choice == "sim":
+        return SimBackend()
+    if nmcli:
+        return NmcliBackend(nmcli)
+    if choice == "nmcli":
+        log.warning("BURPI_NETWORK=nmcli, but nmcli was not found")
+        return None
+    return SimBackend() if simulate else None
+
+
 # --------------------------------------------------------------------------- service
 class NetworkService:
     """Keeps a cached network status for the UI and runs the WiFi commands."""
@@ -250,10 +297,7 @@ class NetworkService:
     def __init__(self, settings, simulate: bool = False, backend=None, on_change=None):
         self.settings = settings
         if backend is None:
-            if simulate:
-                backend = SimBackend()
-            elif shutil.which("nmcli"):
-                backend = NmcliBackend(shutil.which("nmcli"))
+            backend = choose_backend(simulate)
         self.backend = backend
         self.on_change = on_change
         self._lock = threading.Lock()      # guards _status
@@ -316,7 +360,8 @@ class NetworkService:
     def status(self) -> dict:
         with self._lock:
             st = dict(self._status)
-        return {"available": self.available, "priority": self.priority, "primary": None,
+        return {"available": self.available, "simulated": isinstance(self.backend, SimBackend),
+                "priority": self.priority, "primary": None,
                 "ethernet": {"present": False, "connected": False},
                 "wifi": {"present": False, "connected": False}, **st}
 
