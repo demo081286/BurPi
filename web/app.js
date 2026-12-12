@@ -22,7 +22,22 @@ const t = (key, params = {}) => {
 };
 const num = (v, dec = 1) =>
   v == null || Number.isNaN(v) ? "–" : new Intl.NumberFormat(lang === "nb" ? "nb-NO" : "en-GB", { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(v);
-const deg = (v, dec = 1) => `${num(v, dec)} °C`;
+// BurPi works in °C; the brewer can choose to see °F (Settings). Only the display converts.
+let unit = localStorage.getItem("burpi.unit") || "C";
+const toU = (c) => (c == null ? c : unit === "F" ? c * 9 / 5 + 32 : c);
+const fromU = (v) => (v === "" || v == null ? v : unit === "F" ? (v - 32) * 5 / 9 : v);
+const uSym = () => `°${unit}`;
+const deg = (v, dec = 1) => `${num(toU(v), dec)} ${uSym()}`;
+// An input that shows a °C value in the chosen unit and stores °C. delta: a temperature difference.
+const bindTemp = (obj, key, delta = false) => {
+  const show = (c) => (c === "" || c == null ? "" : Math.round((delta ? (unit === "F" ? c * 9 / 5 : c) : toU(c)) * 10) / 10);
+  const i = el("input", { value: show(obj[key]), inputmode: "decimal" });
+  i.addEventListener("input", () => {
+    const v = i.value === "" ? "" : Number(i.value.replace(",", "."));
+    obj[key] = v === "" || Number.isNaN(v) ? v : delta ? (unit === "F" ? v * 5 / 9 : v) : fromU(v);
+  });
+  return i;
+};
 const clockTime = (s) => {
   s = Math.max(0, Math.round(s));
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
@@ -149,8 +164,8 @@ function makeGauge(host) {
       tgt.setAttribute("cx", 100 + R * Math.cos(a));
       tgt.setAttribute("cy", 100 + R * Math.sin(a));
     } else { tgt.setAttribute("cx", -50); }
-    $(".g-temp", center).classList.toggle("wide", (k.temp ?? 0) >= 99.95);
-    $(".g-temp", center).innerHTML = k.temp == null ? "––" : `${num(k.temp, 1)}<small>°C</small>`;
+    $(".g-temp", center).classList.toggle("wide", toU(k.temp ?? 0) >= 99.95);
+    $(".g-temp", center).innerHTML = k.temp == null ? "––" : `${num(toU(k.temp), 1)}<small>${uSym()}</small>`;
     $(".g-target", center).textContent =
       k.mode === "auto" && k.target != null ? `${t("target")} ${deg(k.target)}` : k.mode === "power" ? `${t("power")} ${num(k.manual_power, 0)} %` : "";
     const chipEl = $(".g-chip", center);
@@ -160,7 +175,7 @@ function makeGauge(host) {
     const pumpsOn = k.pumps.filter((p) => p.on).length;
     const pm = $(".g-pumps", meta);
     pm.className = `g-pumps ${pumpsOn ? "pumps-on" : ""}`;
-    pm.textContent = k.pumps.length ? `${t("pumps")} ${pumpsOn}/${k.pumps.length}${k.pump_rest ? ` (${t("pump_paused")})` : ""}` : "";
+    pm.textContent = k.pumps.length ? `${t("pumps")} ${pumpsOn}/${k.pumps.length}${k.pumps_hot ? ` (${t("pump_hot", { t: deg(k.pump_max_c, 0) })})` : k.pump_rest ? ` (${t("pump_paused")})` : ""}` : "";
   };
 }
 
@@ -187,7 +202,7 @@ function drawChart(speed) {
   for (let i = 0; i <= 3; i++) {
     const v = lo + (hi - lo) * i / 3;
     g.beginPath(); g.moveTo(padL, y(v)); g.lineTo(w, y(v)); g.stroke();
-    g.fillText(Math.round(v) + "°", 4, y(v) + 4);
+    g.fillText(Math.round(toU(v)) + "°", 4, y(v) + 4);
   }
   g.fillText(t("chart_title"), padL + 4, 11);
   // power as soft bars
@@ -233,6 +248,7 @@ function chipFor(k, sess) {
 function render(snap) {
   const first = !S;
   S = snap;
+  if (snap.temp_unit && snap.temp_unit !== unit) { unit = snap.temp_unit; localStorage.setItem("burpi.unit", unit); settingsKey = ""; timelineKey = ""; }
   if (snap.language && snap.language !== lang) { lang = snap.language; localStorage.setItem("burpi.lang", lang); applyStrings(); renderRecipes(); }
   const k = kettleOf(snap);
   const sess = snap.session;
@@ -256,7 +272,9 @@ function render(snap) {
   const fault = snap.faults[0];
   $("#fault").hidden = !fault;
   if (fault) {
-    const msg = snap.faults.map((f) => t(`fault_${f.code}`, f.params));
+    const msg = snap.faults.map((f) => t(`fault_${f.code}`, { ...f.params,
+      value: f.params.value != null ? deg(f.params.value) : f.params.value,
+      limit: f.params.limit != null ? deg(f.params.limit, 0) : f.params.limit }));
     // A fresh install has no sensor wired up yet: point to the brewer and simulator choice.
     if (!snap.simulate && snap.faults.some((f) => f.code === "sensor_fault")) msg.push(t("fault_no_hardware"));
     $("#fault-msg").textContent = msg.join(" ");
@@ -279,6 +297,7 @@ function render(snap) {
 function onEvent(e) {
   const p = { ...e };
   if (e.target != null) p.target = deg(e.target);
+  if (e.limit != null) p.limit = deg(e.limit, 0);
   switch (e.type) {
     case "hop_addition": showAlert(t("hop_now"), `${e.name}`, e.amount); break;
     case "action_required": showAlert(t("action_needed"), e.name, e.message); break;
@@ -366,7 +385,7 @@ function renderBrew(snap, k, sess) {
     tl.replaceChildren(...sess.steps.map((s, i) =>
       el("div", { class: `tl ${i < sess.index ? "done" : i === sess.index ? "current" : ""}` },
         el("span", { class: "n" }, i < sess.index ? "✓" : String(i + 1)),
-        s.name + (s.minutes ? ` · ${num(s.minutes, 0)} min` : s.target != null && s.type !== "action" ? ` · ${num(s.target, 0)}°` : ""))));
+        s.name + (s.minutes ? ` · ${num(s.minutes, 0)} min` : s.target != null && s.type !== "action" ? ` · ${num(toU(s.target), 0)}°` : ""))));
     const cur = tl.children[sess.index];
     if (cur) cur.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
   }
@@ -386,8 +405,12 @@ function renderManual(snap, k, sess) {
   $("#auto-ctrl").hidden = k.mode === "power";
   $("#power-ctrl").hidden = k.mode !== "power";
   const shownTarget = pendingTarget ?? k.target ?? Math.round(k.temp ?? 20);
-  $("#target-val").textContent = num(shownTarget, 1);
-  $$("#temp-presets button").forEach((b) => b.classList.toggle("on", k.mode === "auto" && +b.dataset.v === k.target));
+  $("#target-val").textContent = num(toU(shownTarget), 1);
+  $("#target-unit").textContent = uSym();
+  $$("#temp-presets button").forEach((b) => {
+    b.classList.toggle("on", k.mode === "auto" && +b.dataset.v === k.target);
+    b.textContent = `${num(toU(+b.dataset.v), 0)}°`;
+  });
   const slider = $("#power-slider");
   if (document.activeElement !== slider) slider.value = k.manual_power;
   slider.style.setProperty("--p", `${slider.value}%`);
@@ -414,9 +437,11 @@ function renderManual(snap, k, sess) {
   }
 }
 
-function sendTarget(v) {
-  pendingTarget = Math.max(0, Math.min(100, Math.round(v * 2) / 2));
-  $("#target-val").textContent = num(pendingTarget, 1);
+function sendTarget(v, exact = false) {
+  // Round to half degrees in the unit the brewer sees.
+  const c = exact ? v : fromU(Math.round(toU(v) * 2) / 2);
+  pendingTarget = Math.max(0, Math.min(100, Math.round(c * 100) / 100));
+  $("#target-val").textContent = num(toU(pendingTarget), 1);
   clearTimeout(targetTimer);
   targetTimer = setTimeout(async () => {
     const k = kettleOf(S);
@@ -429,9 +454,9 @@ $$("#mode-seg button").forEach((b) => b.addEventListener("click", () => {
 }));
 $$(".stepper button").forEach((b) => b.addEventListener("click", () => {
   const k = kettleOf(S);
-  sendTarget((pendingTarget ?? k.target ?? Math.round(k.temp ?? 20)) + +b.dataset.dt);
+  sendTarget((pendingTarget ?? k.target ?? Math.round(k.temp ?? 20)) + (unit === "F" ? +b.dataset.dt * 5 / 9 : +b.dataset.dt));
 }));
-$("#temp-presets").append(...[38, 52, 63, 66, 72, 78].map((v) => el("button", { "data-v": v, onclick: () => sendTarget(v) }, `${v}°`)));
+$("#temp-presets").append(...[38, 52, 63, 66, 72, 78].map((v) => el("button", { "data-v": v, onclick: () => sendTarget(v, true) }, `${v}°`)));
 $("#power-presets").append(...[0, 25, 50, 75, 100].map((v) => el("button", { "data-v": v, onclick: () => api(`kettles/${kettleOf(S).id}`, { mode: "power", power: v }) }, `${v} %`)));
 const slider = $("#power-slider");
 slider.addEventListener("input", () => { slider.style.setProperty("--p", `${slider.value}%`); $("#power-val").textContent = slider.value; });
@@ -455,9 +480,11 @@ function renderRecipes() {
       el("button", { class: "btn btn-ghost", onclick: () => openEditor(r.id) }, t("edit")),
       el("button", { class: "btn btn-primary", onclick: () => startBrew(r) }, t("start"))))));
   const quick = $("#quick-recipes");
-  quick.replaceChildren(...recipes.slice(0, 3).map((r) => el("div", { class: "quick" },
+  // The whole tile starts the brew (easier to hit on a tablet); the Start button does the same.
+  quick.replaceChildren(...recipes.slice(0, 3).map((r) => el("div", { class: "quick", role: "button", tabindex: "0",
+    onclick: () => startBrew(r), onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); startBrew(r); } } },
     el("div", { class: "q-text" }, el("div", { class: "q-name" }, r.name), el("div", { class: "q-meta" }, stepCountLabel(r).join(" · "))),
-    el("button", { class: "btn btn-primary", onclick: () => startBrew(r) }, t("start")))));
+    el("button", { class: "btn btn-primary", onclick: (e) => { e.stopPropagation(); startBrew(r); } }, t("start")))));
 }
 async function startBrew(r) {
   if (!(await confirmDialog(`${t("start_brew_title")}`, `${r.name}. ${t("start_brew_text")}`, t("start")))) return;
@@ -504,8 +531,8 @@ function renderEditor() {
     const typeSel = el("select", {}, ...Object.keys(STEP_DEFAULTS).map((ty) => el("option", { value: ty, selected: ty === s.type }, t(`type_${ty}`))));
     typeSel.addEventListener("change", () => { draft.steps[i] = { ...STEP_DEFAULTS[typeSel.value], name: s.name || t(`type_${typeSel.value}`) }; renderEditor(); });
     const grid = el("div", { class: "estep-grid" }, field(t("step_type"), typeSel), field(t("name"), bind(s, "name"), "wide"));
-    if (["heat", "rest", "cool"].includes(s.type)) grid.append(field(`${t("target")} °C`, bind(s, "target", { inputmode: "decimal" }, numCast)));
-    if (s.type === "action") grid.append(field(t("hold_temp"), bind(s, "target", { inputmode: "decimal" }, numCast)));
+    if (["heat", "rest", "cool"].includes(s.type)) grid.append(field(`${t("target")} ${uSym()}`, bindTemp(s, "target")));
+    if (s.type === "action") grid.append(field(`${t("hold_temp")} ${uSym()}`, bindTemp(s, "target")));
     if (["rest", "boil"].includes(s.type)) grid.append(field(t("minutes"), bind(s, "minutes", { inputmode: "numeric" }, numCast)));
     if (s.type === "boil") grid.append(field(t("boil_power"), bind(s, "power", { inputmode: "numeric" }, numCast)));
     const pumps = el("input", { type: "checkbox", checked: !!s.pumps });
@@ -736,7 +763,7 @@ async function openRecipeInfo(id) {
         stat(t("bf_efficiency"), info.efficiency != null ? `${info.efficiency} %` : null),
         src.batch_status ? stat("Brewfather", t(`bf_status_${src.batch_status}`)) : null),
       table(t("bf_inv_fermentables"), info.fermentables, (f) => [f.name, f.amount, f.color_ebc != null ? `${f.color_ebc} EBC` : ""]),
-      table(t("bf_inv_hops"), info.hops, (h) => [h.name, h.amount, `${h.use}${h.use === "Dry Hop" ? (h.day != null ? ` · ${t("bf_day")} ${h.day}` : "") : h.time != null ? ` · ${h.time} min` : ""}${h.temp ? ` · ${h.temp} °C` : ""}`]),
+      table(t("bf_inv_hops"), info.hops, (h) => [h.name, h.amount, `${h.use}${h.use === "Dry Hop" ? (h.day != null ? ` · ${t("bf_day")} ${h.day}` : "") : h.time != null ? ` · ${h.time} min` : ""}${h.temp ? ` · ${deg(h.temp, 0)}` : ""}`]),
       table(t("bf_inv_miscs"), info.miscs, (m) => [m.name, m.amount, `${m.use}${m.time ? ` · ${m.time} ${m.time_is_days ? t("bf_days") : "min"}` : ""}`]),
       table(t("bf_inv_yeasts"), info.yeasts, (y) => [`${y.name}${y.lab ? ` (${y.lab})` : ""}`, y.amount != null ? `${num(y.amount, 0)} ${y.unit}` : "", y.attenuation ? `${y.attenuation} %` : ""]),
       table(t("bf_fermentation"), info.fermentation, (s) => [s.type, s.temp != null ? deg(s.temp) : "", s.days != null ? `${s.days} ${t("bf_days")}` : ""]),
@@ -798,8 +825,8 @@ function renderBrewers() {
     changed ? el("button", { class: "btn btn-primary", disabled: !!cur.error, onclick: applyBrewer }, t("brewer_apply")) : null,
     el("div", { class: "row gap wrap" },
       el("button", { class: "btn btn-secondary", onclick: () => openBrewerEditor(newBrewer(), null) }, `+ ${t("brewer_add")}`),
+      cur.error ? null : el("button", { class: "btn btn-ghost", onclick: () => editBrewer(cur) }, t("edit")),
       cur.error ? null : el("button", { class: "btn btn-ghost", onclick: () => copyBrewer(cur) }, t("brewer_copy")),
-      cur.editable ? el("button", { class: "btn btn-ghost", onclick: () => editBrewer(cur) }, t("edit")) : null,
       cur.kind === "custom" && cur.id !== brewers.active ? el("button", { class: "btn btn-ghost btn-danger-text", onclick: () => deleteBrewer(cur) }, t("delete")) : null),
   ];
   host.replaceChildren(el("div", { class: "ctrl" }, ...parts));
@@ -816,7 +843,15 @@ async function copyBrewer(b) {
   const spec = await api(`brewers/${encodeURIComponent(b.id)}`);
   openBrewerEditor({ ...spec, name: t("brewer_copy_name", { name: spec.name }) }, null);
 }
-async function editBrewer(b) { openBrewerEditor(await api(`brewers/${encodeURIComponent(b.id)}`), b.id); }
+// Custom brewers are edited in place. Built-in profiles and config.toml can't be changed from the
+// UI, so editing one saves your version as a custom brewer (and switches to it if it was running).
+let bdraftFrom = null;
+async function editBrewer(b) {
+  const spec = await api(`brewers/${encodeURIComponent(b.id)}`);
+  openBrewerEditor(spec, b.editable ? b.id : null);
+  bdraftFrom = b.editable ? null : b;
+  renderBrewerEditor();
+}
 async function deleteBrewer(b) {
   if (!(await confirmDialog(t("brewer_delete_title"), b.name, t("delete")))) return;
   brewers = await api(`brewers/${encodeURIComponent(b.id)}`, undefined, "DELETE");
@@ -828,12 +863,13 @@ async function deleteBrewer(b) {
 const newBrewer = () => ({
   name: "", volume_l: 30, sensor: { driver: "ds18b20", address: "", offset_c: 0 },
   heaters: [{ name: t("heater"), pin: 17, watts: 2000 }], pumps: [{ name: t("pump"), pin: 22 }], active_high: true,
-  max_temp_c: 105, boil_detect_c: 98.5, pid: { kp: 25, ki: 0.04, kd: 0, ramp_band: 3 }, pump_cycle: { on_s: 0, off_s: 0 },
+  max_temp_c: 105, boil_detect_c: 98.5, pump_max_c: 90, pid: { kp: 25, ki: 0.04, kd: 0, ramp_band: 3 }, pump_cycle: { on_s: 0, off_s: 0 },
 });
 let bdraft = null, bdraftId = null;
 function openBrewerEditor(spec, id) {
   bdraft = JSON.parse(JSON.stringify(spec));
   bdraftId = id;
+  bdraftFrom = null;
   renderBrewerEditor();
   $("#brewer-ed").hidden = false;
 }
@@ -870,7 +906,7 @@ function renderBrewerEditor() {
     sensorGrid.append(field(t("brewer_rtd"), rtd), field(t("brewer_wiring"), wires),
       field(t("brewer_ref"), bind(d.sensor, "ref_resistor", { inputmode: "numeric" }, numCast)));
   }
-  sensorGrid.append(field(t("brewer_offset"), bind(d.sensor, "offset_c", { inputmode: "decimal" }, numCast)));
+  sensorGrid.append(field(t("brewer_offset", { u: uSym() }), bindTemp(d.sensor, "offset_c", true)));
 
   const outRows = (list, heater) => list.map((o, i) => el("div", { class: "hop-row" },
     field(t("name"), bind(o, "name")),
@@ -883,9 +919,10 @@ function renderBrewerEditor() {
   ed.replaceChildren(
     el("div", { class: "editor-head" },
       el("button", { class: "btn btn-ghost", onclick: () => { ed.hidden = true; } }, t("cancel")),
-      el("h2", {}, bdraftId ? t("brewer_edit") : t("brewer_add")),
+      el("h2", {}, bdraftId || bdraftFrom ? t("brewer_edit") : t("brewer_add")),
       el("button", { class: "btn btn-primary", onclick: saveBrewer }, t("save"))),
     el("div", { class: "editor-body" },
+      bdraftFrom ? el("p", { class: "notice" }, t("brewer_edit_copy", { name: bdraftFrom.name })) : null,
       el("div", { class: "card" }, el("div", { class: "estep-grid" },
         field(t("name"), bind(d, "name", { placeholder: t("brewer_name_hint") }), "wide"),
         field(t("brewer_volume"), bind(d, "volume_l", { inputmode: "decimal" }, numCast)))),
@@ -901,20 +938,30 @@ function renderBrewerEditor() {
         el("p", { class: "muted small" }, t("brewer_pump_help")),
         el("div", { class: "estep-grid" },
           field(t("brewer_pump_on"), bind(d.pump_cycle, "on_s", { inputmode: "numeric" }, numCast)),
-          field(t("brewer_pump_off"), bind(d.pump_cycle, "off_s", { inputmode: "numeric" }, numCast)))),
+          field(t("brewer_pump_off"), bind(d.pump_cycle, "off_s", { inputmode: "numeric" }, numCast)),
+          field(t("brewer_pump_max", { u: uSym() }), bindTemp(d, "pump_max_c"))),
+        el("p", { class: "muted small" }, t("brewer_pump_max_help"))),
       el("div", { class: "card" }, el("div", { class: "eyebrow" }, t("brewer_limits")),
         el("div", { class: "estep-grid" },
-          field(t("brewer_max_temp"), bind(d, "max_temp_c", { inputmode: "decimal" }, numCast)),
-          field(t("brewer_boil_detect"), bind(d, "boil_detect_c", { inputmode: "decimal" }, numCast))),
+          field(t("brewer_max_temp", { u: uSym() }), bindTemp(d, "max_temp_c")),
+          field(t("brewer_boil_detect", { u: uSym() }), bindTemp(d, "boil_detect_c"))),
         el("div", { class: "eyebrow" }, t("pid_title")),
         el("div", { class: "estep-grid" }, ...["kp", "ki", "kd"].map((n) => field(n[0].toUpperCase() + n.slice(1), bind(d.pid, n, { inputmode: "decimal" }, numCast))),
-          field(t("brewer_ramp"), bind(d.pid, "ramp_band", { inputmode: "decimal" }, numCast))))));
+          field(t("brewer_ramp", { u: uSym() }), bindTemp(d.pid, "ramp_band", true))))));
 }
 async function saveBrewer() {
   const wasActive = bdraftId && brewers && bdraftId === brewers.active;
+  const replaces = bdraftFrom && brewers && bdraftFrom.id === brewers.active ? bdraftFrom : null;
   const res = await api(bdraftId ? `brewers/${encodeURIComponent(bdraftId)}` : "brewers", bdraft);
   $("#brewer-ed").hidden = true;
   toast(t("saved"));
+  if (replaces) {
+    try {
+      await api("brewers/activate", { brewer: res.id, simulate: brewers.simulate });
+      setTimeout(() => location.reload(), 600);
+      return;
+    } catch { /* busy brewing: saved, the brewer can switch later */ }
+  }
   if (wasActive) { setTimeout(() => location.reload(), 600); return; }
   brewers = res;
   brewerPick = { brewer: res.id, simulate: brewerPick ? brewerPick.simulate : res.simulate };
@@ -925,8 +972,9 @@ async function saveBrewer() {
 let settingsKey = "";
 function renderSettings(snap) {
   $$("#lang-seg button").forEach((b) => b.classList.toggle("on", b.dataset.lang === lang));
+  $$("#unit-seg button").forEach((b) => b.classList.toggle("on", b.dataset.unit === unit));
   $("#version").textContent = snap.version;
-  const key = `${lang}:${snap.kettles.map((k) => `${k.pid.kp},${k.pid.ki},${k.pid.kd}`).join()}:${!!snap.sim}`;
+  const key = `${lang}:${unit}:${snap.kettles.map((k) => `${k.pid.kp},${k.pid.ki},${k.pid.kd}`).join()}:${!!snap.sim}`;
   if (key !== settingsKey) {
     settingsKey = key;
     const k = snap.kettles[0];
@@ -952,7 +1000,7 @@ function renderSettings(snap) {
         el("div", { class: "tiles" },
           el("button", { class: "tile", id: "sim-disc", onclick: () => api(`sim/${sk.id}`, { disconnected: !S.sim[sk.id].disconnected }) }, el("span", { class: "t-name" }, t("sim_disconnect")), el("span", { class: "t-state" })),
           el("button", { class: "tile", id: "sim-dry", onclick: () => api(`sim/${sk.id}`, { dry: !S.sim[sk.id].dry }) }, el("span", { class: "t-name" }, t("sim_dry")), el("span", { class: "t-state" }))),
-        el("div", { class: "row gap" }, field(t("sim_water"), bind(w, "water_c", { inputmode: "decimal" }, numCast)),
+        el("div", { class: "row gap" }, field(`${t("sim_water")} ${uSym()}`, bindTemp(w, "water_c")),
           el("button", { class: "btn btn-secondary", style: "align-self:flex-end", onclick: () => api(`sim/${sk.id}`, { water_c: w.water_c }) }, t("confirm")))));
     }
   }
@@ -975,6 +1023,15 @@ $$("#lang-seg button").forEach((b) => b.addEventListener("click", () => {
   renderBfSettings();
   renderBrewers();
   api("settings", { language: lang });
+}));
+
+$$("#unit-seg button").forEach((b) => b.addEventListener("click", () => {
+  unit = b.dataset.unit;
+  localStorage.setItem("burpi.unit", unit);
+  settingsKey = "";
+  timelineKey = "";
+  renderBrewers();
+  api("settings", { temp_unit: unit });
 }));
 
 // ---------------------------------------------------------------- software updates

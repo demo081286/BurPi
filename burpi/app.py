@@ -68,6 +68,7 @@ class Brewery:
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.settings = Settings(self.data_dir / "settings.json")
         self.language = self.settings.get("language", bcfg.get("language", "en"))
+        self.temp_unit = self.settings.get("temp_unit", "C")  # display only; BurPi works in °C
 
         self.lock = threading.RLock()
         self.changed = threading.Condition(self.lock)
@@ -171,7 +172,10 @@ class Brewery:
         if self.session and self.session.state == "running":
             self.session.tick(dt, self.kettles[self.session.kettle_id])
         for k in self.kettles.values():
+            was_hot = k.pumps_hot
             k.control(dt)
+            if k.pumps_hot and not was_hot and k.pumps_wanted:
+                self._emit("pumps_hot", kettle=k.id, limit=k.pump_max_c)
         self.process_s += dt
         if self.process_s >= self._next_history:
             self._next_history = self.process_s + self.HISTORY_EVERY_S
@@ -269,6 +273,7 @@ class Brewery:
             "simulate": self.simulate,
             "speed": self.speed,
             "language": self.language,
+            "temp_unit": self.temp_unit,
             "time": time.time(),
             "process_s": round(self.process_s, 1),
             "kettles": [k.snapshot() for k in self.kettles.values()],
@@ -277,7 +282,8 @@ class Brewery:
                          for s in self.hw.switches.values()],
             "sensors": [{"id": s.id, "name": s.name, "driver": type(s).__name__}
                         for s in self.hw.sensors.values()],
-            "session": self.session.snapshot() if self.session else None,
+            "session": (self.session.snapshot(self.kettles.get(self.session.kettle_id))
+                        if self.session else None),
             "faults": self.safety.snapshot(),
             "events": list(self.events)[-20:],
             "sim": ({kid: {"dry": sk.dry, "disconnected": sk.sensor_disconnected,
@@ -329,6 +335,8 @@ class Brewery:
             sw = self.hw.switches.get(sid)
             if sw is None:
                 raise CommandError(f"Unknown actor '{sid}'")
+            if on and any(k.pumps_hot and sw in k.pumps for k in self.kettles.values()):
+                raise CommandError("The pumps are stopped because the wort is too hot for them")
             sw.set(on)
 
     def emergency_stop(self) -> None:
@@ -400,6 +408,11 @@ class Brewery:
                     raise CommandError("Language must be 'nb' or 'en'")
                 self.language = data["language"]
                 self.settings.set("language", self.language)
+            if "temp_unit" in data:
+                if data["temp_unit"] not in ("C", "F"):
+                    raise CommandError("Temperature unit must be 'C' or 'F'")
+                self.temp_unit = data["temp_unit"]
+                self.settings.set("temp_unit", self.temp_unit)
             if "pid" in data:
                 saved = self.settings.get(self._pid_key, {})
                 for kid, g in data["pid"].items():

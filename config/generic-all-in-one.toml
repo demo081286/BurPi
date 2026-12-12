@@ -86,6 +86,7 @@ pumps = ["pump"]
 volume_l = 35
 boil_detect_c = 98.5     # lower this if you brew at altitude
 max_temp_c = 105
+# pump_max_c = 90         # stop the pumps at and above this temperature
 target_tolerance_c = 0.3
 
 [kettles.pid]

@@ -105,7 +105,8 @@ Everything about your hardware lives in one TOML file in `config/`:
 - [`braumeister-plus-50.toml`](config/braumeister-plus-50.toml) — Speidel Braumeister PLUS 50 L (2 elements, 2 pumps, PT1000)
 
 A profile lists `sensors`, `actors` (heaters, pumps, other switches) and `kettles` that tie them
-together, plus PID values and safety limits. Copy the closest one and edit it.
+together, plus PID values and safety limits. `pump_max_c` on a kettle stops its pumps at and above
+that temperature (82 °C in the Braumeister profile) so they don't run at the boil. Copy the closest one and edit it.
 
 You can also switch profiles without touching a file: **Settings › Brewer** lists the profile from
 `/etc/burpi/config.toml`, every built-in profile and your own brewers, with a Hardware/Simulator

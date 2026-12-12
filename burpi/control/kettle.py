@@ -6,6 +6,9 @@ from ..hal.base import Heater, Sensor, Switch
 from .pid import PID
 
 MODES = ("off", "auto", "power")
+WATER_J_PER_L_K = 4186.0   # heat capacity of a litre of water/wort
+HEAT_EFFICIENCY = 0.85     # share of the element power that ends up in the wort before it's measured
+RATE_WINDOW_S = 60.0       # measure the heating rate over this much full-power time
 
 
 class Kettle:
@@ -22,6 +25,10 @@ class Kettle:
         pid_cfg = cfg.get("pid", {})
         self.pid = PID(pid_cfg.get("kp", 20.0), pid_cfg.get("ki", 0.03), pid_cfg.get("kd", 0.0),
                        ramp_band=pid_cfg.get("ramp_band", 3.0))
+        # Pumps stop at or above this temperature so they don't run dry or cavitate at the boil
+        # (the stock Braumeister controller does the same). None = no limit.
+        pump_max = cfg.get("pump_max_c")
+        self.pump_max_c: float | None = None if pump_max in (None, 0, "") else float(pump_max)
         cycle = cfg.get("pump_cycle") or {}
         self.pump_cycle_on_s: float = float(cycle.get("on_s", 0) or 0)
         self.pump_cycle_off_s: float = float(cycle.get("off_s", 0) or 0)
@@ -37,6 +44,10 @@ class Kettle:
         self._cycle_t = 0.0
         self._pump_rest = False
         self._applied_pump_state: bool | None = None
+        self.pumps_hot = False  # pumps held off by pump_max_c
+        self.measured_rate: float | None = None  # °C/s at full power, learned while heating
+        self._rate_t = 0.0
+        self._rate_from: float | None = None
 
     # --- commands -------------------------------------------------------
     def set_auto(self, target: float) -> None:
@@ -85,9 +96,56 @@ class Kettle:
         self.output = out
         for h in self.heaters:
             h.set_power(out)
+        self._learn_heat_rate(dt)
         self._control_pumps(dt)
 
+    # --- heating time estimate ---------------------------------------------
+    def _learn_heat_rate(self, dt: float) -> None:
+        """Measure how fast this kettle heats at (nearly) full power, for time estimates."""
+        if self.output < 95 or self.temp is None or self.temp > self.boil_detect_c - 2:
+            self._rate_from = None
+            return
+        if self._rate_from is None:
+            self._rate_from, self._rate_t = self.temp, 0.0
+            return
+        self._rate_t += dt
+        if self._rate_t >= RATE_WINDOW_S:
+            rate = (self.temp - self._rate_from) / self._rate_t
+            if rate > 0:
+                self.measured_rate = rate if self.measured_rate is None else 0.7 * self.measured_rate + 0.3 * rate
+            self._rate_from, self._rate_t = self.temp, 0.0
+
+    def heat_rate(self) -> float | None:
+        """°C per second at full power: measured if known, else from the element watts and volume."""
+        if self.measured_rate:
+            return self.measured_rate
+        if self.total_watts > 0 and self.volume_l > 0:
+            return self.total_watts * HEAT_EFFICIENCY / (self.volume_l * WATER_J_PER_L_K)
+        return None
+
+    def heat_time_s(self, from_c: float | None, to_c: float | None) -> float:
+        rate = self.heat_rate()
+        if from_c is None or to_c is None or not rate or to_c <= from_c:
+            return 0.0
+        return (to_c - from_c) / rate
+
+    PUMP_HOT_HYSTERESIS_C = 2.0
+
     def _control_pumps(self, dt: float) -> None:
+        if self.pump_max_c is not None and self.temp is not None:
+            if self.temp >= self.pump_max_c:
+                self.pumps_hot = True
+            elif self.temp < self.pump_max_c - self.PUMP_HOT_HYSTERESIS_C:
+                self.pumps_hot = False
+        else:
+            self.pumps_hot = False
+        if self.pumps_hot:
+            # Every tick, so a pump switched on by hand from the UI is stopped as well.
+            for p in self.pumps:
+                if p.is_on:
+                    p.set(False)
+            self._applied_pump_state = None  # back to the wanted state once it has cooled
+            return
         cycling = (self.pumps_wanted and self.pump_cycle_enabled
                    and self.pump_cycle_on_s > 0 and self.pump_cycle_off_s > 0)
         if cycling:
@@ -134,6 +192,8 @@ class Kettle:
             "max_temp_c": self.max_temp_c,
             "pumps_wanted": self.pumps_wanted,
             "pump_rest": self._pump_rest,
+            "pump_max_c": self.pump_max_c,
+            "pumps_hot": self.pumps_hot,
             "locked": self.locked,
             "heaters": [{"id": h.id, "name": h.name, "power": round(h.power, 1), "watts": h.watts}
                         for h in self.heaters],
