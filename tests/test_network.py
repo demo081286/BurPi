@@ -1,0 +1,158 @@
+import json
+import threading
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+from burpi.app import Brewery
+from burpi.config import Settings, load_config
+from burpi.network import (METRIC_OTHER, METRIC_PREFERRED, NetworkError, NetworkService, NmcliBackend,
+                           default_route_iface, split_terse, validate_wifi)
+from burpi.server import make_server
+
+ROOT = Path(__file__).resolve().parent.parent
+PROFILE = ROOT / "config" / "braumeister-plus-50.toml"
+
+ROUTES = """Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT
+wlan0\t00000000\t0101A8C0\t0003\t0\t0\t600\t00000000\t0\t0\t0
+eth0\t00000000\t0101A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0
+eth0\t0001A8C0\t00000000\t0001\t0\t0\t100\t00FFFFFF\t0\t0\t0
+"""
+
+
+def test_split_terse_handles_escaped_colons():
+    assert split_terse(r"yes:My\:Net:72") == ["yes", "My:Net", "72"]
+    assert split_terse("::") == ["", "", ""]
+
+
+def test_default_route_picks_lowest_metric(tmp_path):
+    f = tmp_path / "route"
+    f.write_text(ROUTES)
+    assert default_route_iface(f) == "eth0"
+    f.write_text(ROUTES.replace("\t100\t00000000", "\t700\t00000000"))
+    assert default_route_iface(f) == "wlan0"
+    assert default_route_iface(tmp_path / "missing") is None
+
+
+def test_wifi_validation():
+    validate_wifi("Brewhouse", "")
+    validate_wifi("Brewhouse", "12345678")
+    validate_wifi("Brewhouse", "0123456789abcdef" * 4)
+    for ssid, pw in [("", "12345678"), ("x" * 33, ""), ("ok", "short"), ("ok", "x" * 64), ("ok", "bad\npassword")]:
+        with pytest.raises(NetworkError):
+            validate_wifi(ssid, pw)
+
+
+class FakeNmcli(NmcliBackend):
+    """Answers nmcli commands from a table and records the ones that change something."""
+
+    def __init__(self, route_file, metrics=None):
+        super().__init__("nmcli", route_file)
+        self.calls = []
+        self.metrics = metrics or {"u-eth": "-1", "u-wifi": "-1"}
+
+    def _run(self, *args, timeout=15):
+        a = list(args)
+        if a == ["-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device", "status"]:
+            return ("eth0:ethernet:connected:Wired connection 1\nwlan0:wifi:connected:Brew\\:house\n"
+                    "lo:loopback:connected (externally):lo\np2p-dev-wlan0:wifi-p2p:disconnected:\n")
+        if a[:4] == ["-t", "-g", "IP4.ADDRESS", "device"]:
+            return {"eth0": "192.168.1.50/24\n", "wlan0": "192.168.1.51/24 | 10.0.0.2/8\n"}[a[-1]]
+        if a[:6] == ["-t", "-f", "ACTIVE,SSID,SIGNAL", "device", "wifi", "list"]:
+            return "no:Other:40\nyes:Brew\\:house:77\n"
+        if a[:6] == ["-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list"]:
+            return " :Garage:60:\n*:Brew\\:house:77:WPA2\n :Brew\\:house:30:WPA2\n ::90:WPA2\n :Far:80:WPA1 WPA2\n"
+        if a == ["-t", "-f", "NAME,UUID,TYPE", "connection", "show"]:
+            return "Wired connection 1:u-eth:802-3-ethernet\nBrew\\:house:u-wifi:802-11-wireless\nlo:u-lo:loopback\n"
+        if a[:3] == ["-t", "-g", "ipv4.route-metric,ipv6.route-metric"]:
+            m = self.metrics[a[-1]]
+            return f"{m}\n{m}\n"
+        self.calls.append(a)
+        if a[:3] == ["connection", "modify", "u-eth"] or a[:3] == ["connection", "modify", "u-wifi"]:
+            self.metrics[a[2]] = a[4]
+        return ""
+
+
+@pytest.fixture
+def routes(tmp_path):
+    f = tmp_path / "route"
+    f.write_text(ROUTES)
+    return f
+
+
+def test_nmcli_status_and_scan(routes):
+    nm = FakeNmcli(routes)
+    st = nm.status()
+    assert st["primary"] == "ethernet"
+    assert st["ethernet"] == {"present": True, "connected": True, "device": "eth0", "connecting": False,
+                              "ip": "192.168.1.50"}
+    assert st["wifi"]["ssid"] == "Brew:house"
+    assert st["wifi"]["signal"] == 77
+    assert st["wifi"]["ip"] == "192.168.1.51"
+    nets = nm.scan()
+    assert [n["ssid"] for n in nets] == ["Brew:house", "Far", "Garage"]  # connected first, then by signal
+    assert nets[0]["active"] and nets[0]["secure"] and not nets[2]["secure"]
+
+
+def test_priority_sets_route_metrics_once(routes):
+    nm = FakeNmcli(routes)
+    nm.apply_priority("wifi")
+    assert nm.metrics == {"u-eth": str(METRIC_OTHER), "u-wifi": str(METRIC_PREFERRED)}
+    assert ["device", "reapply", "wlan0"] in nm.calls and ["device", "reapply", "eth0"] in nm.calls
+    nm.calls.clear()
+    nm.apply_priority("wifi")
+    assert nm.calls == []  # nothing changes, so nothing is touched
+
+
+def test_connect_passes_password_only_as_argument(routes, tmp_path):
+    nm = FakeNmcli(routes)
+    net = NetworkService(Settings(tmp_path / "s.json"), backend=nm)
+    net.connect("Brewhouse", "hoppy-days")
+    assert nm.calls[0] == ["--wait", "40", "device", "wifi", "connect", "Brewhouse", "password", "hoppy-days"]
+    with pytest.raises(NetworkError):
+        net.connect("Brewhouse", "short")
+
+
+def test_no_networkmanager_means_unavailable(tmp_path):
+    net = NetworkService(Settings(tmp_path / "s.json"), backend=None)
+    assert net.status()["available"] is False
+    with pytest.raises(NetworkError):
+        net.scan()
+
+
+def test_network_api_in_simulator(tmp_path):
+    b = Brewery(load_config(PROFILE), simulate=True, data_dir=tmp_path)
+    b.network.refresh()
+    server = make_server(b, "127.0.0.1", 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_address[1]}/api"
+
+    def call(path, body=None):
+        req = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode(),
+                                     headers={"X-BurPi": "1"})
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read())
+
+    try:
+        _, snap = call("/state")
+        assert snap["network"]["primary"] == "ethernet"
+        assert snap["kettles"][0]["target_tolerance_c"] > 0
+        _, nets = call("/network/scan")
+        assert "Brewhouse" in [n["ssid"] for n in nets]
+        code, err = call("/network/connect", {"ssid": "Brewhouse", "password": "wrong-password"})
+        assert code == 400 and "password" in err["error"]
+        code, st = call("/network/connect", {"ssid": "Brewhouse", "password": "hoppy-days"})
+        assert code == 200 and st["wifi"]["ssid"] == "Brewhouse" and st["primary"] == "ethernet"
+        _, st = call("/network/priority", {"priority": "wifi"})
+        assert st["primary"] == "wifi" and st["priority"] == "wifi"
+        assert b.settings.get("network_priority") == "wifi"
+        assert call("/network/priority", {"priority": "carrier-pigeon"})[0] == 400
+        _, st = call("/network/disconnect", {})
+        assert not st["wifi"]["connected"] and st["primary"] == "ethernet"
+    finally:
+        server.shutdown()
+        b.close()

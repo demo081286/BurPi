@@ -49,6 +49,18 @@ p { margin: 0; line-height: 1.45; }
 .clock { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 600; }
 .conn { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 4px rgba(61, 220, 151, .15); }
 .conn.down { background: var(--danger); box-shadow: 0 0 0 4px rgba(255, 77, 79, .2); animation: blink 1s infinite; }
+/* Kettle temperature next to the clock: current / set. Current turns the set colour once reached. */
+.top-temp { display: inline-flex; align-items: baseline; gap: 1px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.top-temp .tt-cur { color: var(--cool); transition: color .4s; }
+.top-temp .tt-set-wrap { color: var(--muted); }
+.top-temp .tt-set { color: var(--amber); }
+.top-temp .tt-unit { color: var(--muted); font-size: .8em; margin-left: 3px; }
+.top-temp.reached .tt-cur { color: var(--amber); }
+.top-temp.idle .tt-cur { color: var(--text); }
+.net { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); cursor: pointer; }
+.net svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.net svg .dim { opacity: .28; }
+.net.none { color: var(--danger); }
 .estop { height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--danger); color: #fff; font-weight: 800; letter-spacing: .06em; cursor: pointer; }
 .estop:active { transform: scale(.97); }
 
@@ -185,6 +197,31 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 36px;
 .field textarea { padding: 12px 14px; min-height: 70px; resize: vertical; font-weight: 500; }
 .field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid var(--amber); outline-offset: -1px; }
 
+/* --- Network / WiFi setup ------------------------------------------------ */
+.net-line { display: flex; align-items: center; gap: 12px; }
+.net-line svg { width: 26px; height: 26px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; color: var(--muted); }
+.net-line svg .dim { opacity: .28; }
+.net-line.on svg { color: var(--ok); }
+.net-line .nl-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.net-line .nl-sub { font-size: 14px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wifi-list { display: grid; gap: 8px; }
+.wifi-row { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 8px 16px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: left; }
+.wifi-row.on { border-color: var(--amber); background: var(--amber-soft); }
+.wifi-row svg { width: 26px; height: 26px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.wifi-row svg .dim { opacity: .28; }
+.wifi-row .w-name { flex: 1; font-weight: 700; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wifi-row .w-meta { font-size: 14px; color: var(--muted); }
+.wifi-go { display: flex; gap: 10px; align-items: flex-end; }
+.wifi-go .field { flex: 1; }
+.wifi-go .btn { min-height: 50px; }
+.wifi-form .check { min-height: 40px; }
+.osk { display: flex; flex-direction: column; gap: 6px; }
+.osk-row { display: flex; gap: 6px; justify-content: center; }
+.osk button { flex: 1; max-width: 64px; min-height: 48px; border: 0; border-radius: 10px; background: var(--surface-3); font-size: 19px; font-weight: 600; cursor: pointer; }
+.osk button.wide { max-width: 140px; flex: 2; font-size: 15px; }
+.osk button.on { background: var(--amber); color: #241600; }
+.osk button:active { background: var(--line); }
+
 /* --- Tab bar -------------------------------------------------------------- */
 .tabbar { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); background: var(--bg); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
 .tabbar button { border: 0; background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 58px; border-radius: 14px; font-weight: 600; font-size: 13px; cursor: pointer; }
@@ -229,9 +266,14 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 36px;
 @media (max-height: 560px) {
   .view { padding: 10px; gap: 10px; }
   .card { padding: 14px; gap: 10px; }
-  .topbar { padding: 6px 12px; }
+  .topbar { padding: 6px 12px; gap: 10px; }
+  .top-right { gap: 10px; }
   .tabbar button { min-height: 48px; }
   .tabbar svg { width: 22px; height: 22px; }
+  .wifi-form { gap: 8px; }
+  .osk { gap: 4px; }
+  .osk-row { gap: 4px; }
+  .osk button { min-height: 40px; }
   .timer { font-size: 54px; }
 }
 @media (max-width: 760px) {

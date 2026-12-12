@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 from .access import AccessPolicy
 from .app import Brewery, CommandError
 from .brewfather.client import BrewfatherError
+from .network import NetworkError
 
 log = logging.getLogger(__name__)
 
@@ -86,6 +87,8 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self._error(HTTPStatus.METHOD_NOT_ALLOWED, "Method not allowed")
         except CommandError as exc:
+            self._error(HTTPStatus.BAD_REQUEST, str(exc))
+        except NetworkError as exc:
             self._error(HTTPStatus.BAD_REQUEST, str(exc))
         except BrewfatherError as exc:
             self._error(HTTPStatus.BAD_REQUEST if exc.status == 400 else HTTPStatus.BAD_GATEWAY, str(exc))
@@ -162,6 +165,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._brewers(method, p[1:])
         if p[0] == "brewfather":
             return self._brewfather(method, p[1:])
+        if p[0] == "network":
+            return self._network(method, p[1:])
 
         if route == ("GET", "update") and len(p) == 1:
             refresh = parse_qs(urlparse(self.path).query).get("refresh") == ["1"]
@@ -220,6 +225,24 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json(rt.save(self._json_body(), p[0] if p else None))
         if method == "DELETE" and len(p) == 1:
             return self._send_json(rt.delete(p[0]))
+        self._error(404, "Unknown endpoint")
+
+    def _network(self, method: str, p: list[str]) -> None:
+        # Runs without the brewery lock: joining a WiFi network can take half a minute.
+        net = self.brewery.network
+        route = (method, p[0] if p else "")
+        if route == ("GET", ""):
+            return self._send_json(net.status())
+        if route == ("GET", "scan"):
+            return self._send_json(net.scan())
+        if route == ("POST", "connect"):
+            data = self._json_body()
+            return self._send_json(net.connect(data.get("ssid"), data.get("password") or "",
+                                               bool(data.get("hidden"))))
+        if route == ("POST", "disconnect"):
+            return self._send_json(net.disconnect_wifi())
+        if route == ("POST", "priority"):
+            return self._send_json(net.set_priority(str(self._json_body().get("priority", ""))))
         self._error(404, "Unknown endpoint")
 
     def _brewfather(self, method: str, p: list[str]) -> None:

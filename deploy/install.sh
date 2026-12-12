@@ -42,6 +42,10 @@ ln -sfn "$RELEASE" /opt/burpi/current.new && mv -T /opt/burpi/current.new /opt/b
 cp deploy/kiosk.sh /opt/burpi/kiosk.sh && chmod +x /opt/burpi/kiosk.sh
 [ -f /etc/burpi/config.toml ] || cp "$PROFILE" /etc/burpi/config.toml
 cp deploy/burpi.service deploy/burpi-update.service deploy/burpi-update.path /etc/systemd/system/
+# Settings > Network (WiFi setup, Ethernet/WiFi priority) goes through NetworkManager.
+if [ -d /etc/polkit-1/rules.d ]; then
+  cp deploy/burpi-network.rules /etc/polkit-1/rules.d/50-burpi-network.rules
+fi
 
 echo "==> Service"
 systemctl daemon-reload

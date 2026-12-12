@@ -19,6 +19,8 @@
     <div id="top-title" class="top-title"></div>
     <div class="top-right">
       <span id="conn" class="conn" title=""></span>
+      <span id="top-temp" class="top-temp" hidden><span class="tt-cur"></span><span class="tt-set-wrap">/<span class="tt-set"></span></span><span class="tt-unit"></span></span>
+      <button id="net" class="net" hidden></button>
       <span id="clock" class="clock"></span>
       <button id="estop" class="estop" data-t="stop_all"></button>
     </div>
@@ -179,6 +181,10 @@
           <div class="eyebrow">Brewfather</div>
           <div id="bf-settings"></div>
         </div>
+        <div class="card" id="net-card">
+          <div class="eyebrow" data-t="network"></div>
+          <div id="net-body" class="ctrl"></div>
+        </div>
         <div class="card" id="update-card">
           <div class="eyebrow" data-t="software"></div>
           <div class="segmented" id="channel-seg">
@@ -224,6 +230,7 @@
   <div id="editor" class="editor" hidden></div>
   <div id="bf" class="editor" hidden></div>
   <div id="brewer-ed" class="editor" hidden></div>
+  <div id="wifi" class="editor" hidden></div>
 </div>
 <script type="module" src="app.js"></script>
 </body>

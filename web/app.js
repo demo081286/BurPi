@@ -292,6 +292,8 @@ function render(snap) {
   renderBrew(snap, k, sess);
   renderManual(snap, k, sess);
   renderSettings(snap);
+  renderTopTemp(k);
+  renderNetwork(snap.network);
   drawChart(snap.speed);
 }
 
@@ -1053,6 +1055,7 @@ $$("#lang-seg button").forEach((b) => b.addEventListener("click", () => {
   renderUpdate();
   renderBfSettings();
   renderBrewers();
+  if (S) renderNetwork(S.network);
   api("settings", { language: lang });
 }));
 
@@ -1064,6 +1067,196 @@ $$("#unit-seg button").forEach((b) => b.addEventListener("click", () => {
   renderBrewers();
   api("settings", { temp_unit: unit });
 }));
+
+// ---------------------------------------------------------------- top bar temperature & network
+function renderTopTemp(k) {
+  const box = $("#top-temp");
+  box.hidden = false;
+  const hasSet = k.mode === "auto" && k.target != null;
+  const reached = hasSet && k.temp != null && Math.abs(k.temp - k.target) <= (k.target_tolerance_c ?? 0.5);
+  $(".tt-cur", box).textContent = num(toU(k.temp), 1);
+  $(".tt-set-wrap", box).hidden = !hasSet;
+  if (hasSet) {
+    const set = toU(k.target);
+    $(".tt-set", box).textContent = num(set, Math.abs(set - Math.round(set)) < 0.05 ? 0 : 1);
+  }
+  $(".tt-unit", box).textContent = uSym();
+  box.classList.toggle("reached", reached);
+  box.classList.toggle("idle", !hasSet);
+  box.title = hasSet ? `${t("temp")} / ${t("target")}` : t("temp");
+}
+
+// Icons: wifi arcs light up by signal strength; a struck-through wifi means no network at all.
+function netIcon(kind, signal) {
+  if (kind === "ethernet") return `<svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="11" rx="2"/><path d="M9 8V5h6v3M7.5 19v-4M10.5 19v-4M13.5 19v-4M16.5 19v-4"/></svg>`;
+  const bars = kind === "wifi" ? (signal == null || signal >= 67 ? 3 : signal >= 34 ? 2 : 1) : 0;
+  const cls = (n) => (bars >= n ? "" : ` class="dim"`);
+  return `<svg viewBox="0 0 24 24"><path${cls(3)} d="M2.5 9a14 14 0 0 1 19 0"/><path${cls(2)} d="M5.5 12.5a9.5 9.5 0 0 1 13 0"/><path${cls(1)} d="M8.7 15.9a4.8 4.8 0 0 1 6.6 0"/><circle cx="12" cy="19.3" r="1.2" fill="currentColor" stroke="none"${kind ? "" : ` class="dim"`}/>${kind ? "" : `<path d="M4 4l16 16"/>`}</svg>`;
+}
+const netKind = (n) => n.primary || (n.ethernet.connected ? "ethernet" : n.wifi.connected ? "wifi" : null);
+
+let netTopKey = "", netKey = "";
+function renderNetwork(n) {
+  if (!n) return;
+  const b = $("#net");
+  b.hidden = !n.available;
+  const kind = netKind(n);
+  const topKey = `${lang}:${kind}:${n.wifi.signal}:${n.wifi.ssid}`;
+  if (n.available && topKey !== netTopKey) {
+    netTopKey = topKey;
+    b.className = `net ${kind || "none"}`;
+    b.innerHTML = netIcon(kind, n.wifi.signal);
+    b.title = kind === "wifi" ? `${t("net_wifi")} · ${n.wifi.ssid || ""}` : kind === "ethernet" ? t("net_ethernet") : t("net_none");
+  }
+  const key = `${lang}:${JSON.stringify(n)}`;
+  if (key === netKey) return;
+  netKey = key;
+  const body = $("#net-body");
+  if (!n.available) { body.replaceChildren(el("p", { class: "muted small" }, t("net_unavailable"))); return; }
+  const both = n.ethernet.connected && n.wifi.connected;
+  const line = (kind, s, name, detail) => {
+    const sub = !s.present ? t("net_no_adapter") : s.connecting ? t("net_connecting") : !s.connected ? t("net_not_connected")
+      : [detail, s.ip, both && n.primary === kind ? t("net_in_use") : null].filter(Boolean).join(" · ");
+    const icon = el("span");
+    icon.innerHTML = netIcon(s.connected ? kind : kind === "wifi" ? null : "ethernet", s.signal);
+    return el("div", { class: `net-line ${s.connected ? "on" : ""}` }, icon.firstChild,
+      el("div", { class: "nl-text" }, el("strong", {}, name), el("span", { class: "nl-sub" }, sub)));
+  };
+  const prio = el("div", { class: "segmented" }, ...["ethernet", "wifi"].map((p) =>
+    el("button", { class: n.priority === p ? "on" : "", onclick: () => setNetPriority(p) }, t(`net_prio_${p}`))));
+  body.replaceChildren(
+    line("ethernet", n.ethernet, t("net_ethernet"), t("net_connected")),
+    line("wifi", n.wifi, t("net_wifi"), n.wifi.ssid ? `${n.wifi.ssid}${n.wifi.signal != null ? ` (${n.wifi.signal} %)` : ""}` : t("net_connected")),
+    el("div", { class: "row gap" },
+      el("button", { class: "btn btn-primary", disabled: !n.wifi.present, onclick: openWifi }, t("net_setup_wifi")),
+      n.wifi.connected ? el("button", { class: "btn btn-ghost", onclick: disconnectWifi }, t("net_disconnect_wifi")) : null),
+    el("div", { class: "eyebrow" }, t("net_priority")), prio,
+    el("p", { class: "muted small" }, t("net_priority_help")));
+}
+function setNetwork(n) {
+  if (S) S.network = n;
+  renderNetwork(n);
+}
+async function setNetPriority(p) {
+  if (S && S.network.priority === p) return;
+  setNetwork(await api("network/priority", { priority: p }));
+  toast(t("saved"));
+}
+async function disconnectWifi() {
+  if (!(await confirmDialog(t("net_disconnect_title"), t("net_disconnect_text"), t("net_disconnect_wifi")))) return;
+  setNetwork(await api("network/disconnect", {}));
+}
+$("#net").addEventListener("click", () => go("settings"));
+
+// ---------------------------------------------------------------- WiFi setup
+let wifiNets = [], wifiBusy = "", wifiSel = null, wifiShowPw = false, osk = true, oskShift = false, oskSym = false, oskTarget = null;
+const OSK_LETTERS = ["1234567890", "qwertyuiopå", "asdfghjkløæ", "zxcvbnm-_."];
+const OSK_SYMBOLS = ["1234567890", "!@#$%^&*()", "-_=+[]{};:", "'\"\\|,.<>/?~`"];
+
+async function openWifi() {
+  wifiSel = null; wifiShowPw = false;
+  $("#wifi").hidden = false;
+  await scanWifi();
+}
+async function scanWifi() {
+  wifiBusy = "scan"; renderWifi();
+  try { wifiNets = await api("network/scan"); } catch { wifiNets = []; }
+  wifiBusy = ""; renderWifi();
+}
+function pickWifi(net) {
+  wifiSel = net ? { ssid: net.ssid, secure: net.secure, hidden: false, password: "" } : { ssid: "", secure: true, hidden: true, password: "" };
+  oskTarget = null;
+  renderWifi();
+}
+async function wifiConnect() {
+  if (!wifiSel || !wifiSel.ssid) return;
+  wifiBusy = "connect"; renderWifi();
+  try {
+    setNetwork(await api("network/connect", { ssid: wifiSel.ssid, password: wifiSel.password, hidden: wifiSel.hidden }));
+    toast(t("net_connected_to", { ssid: wifiSel.ssid }));
+    $("#wifi").hidden = true;
+  } catch { /* the error is shown as a toast */ }
+  wifiBusy = "";
+  if (!$("#wifi").hidden) renderWifi();
+}
+function oskPress(key) {
+  const i = oskTarget;
+  if (!i) return;
+  if (key === "⌫") i.value = i.value.slice(0, -1);
+  else i.value += key;
+  i.dispatchEvent(new Event("input"));
+  if (oskShift && key.length === 1) { oskShift = false; renderOsk(); }
+}
+const keepFocus = (e) => e.preventDefault();  // keep the caret in the field while tapping keys
+function renderOsk() {
+  const host = $("#osk");
+  if (!host) return;
+  const rows = (oskSym ? OSK_SYMBOLS : OSK_LETTERS).map((r) =>
+    el("div", { class: "osk-row" }, ...[...r].map((c) => {
+      const ch = oskShift ? c.toUpperCase() : c;
+      return el("button", { onmousedown: keepFocus, onclick: () => oskPress(ch) }, ch);
+    })));
+  rows.push(el("div", { class: "osk-row" },
+    el("button", { onmousedown: keepFocus, class: `wide ${oskShift ? "on" : ""}`, onclick: () => { oskShift = !oskShift; renderOsk(); } }, "⇧"),
+    el("button", { onmousedown: keepFocus, class: "wide", onclick: () => { oskSym = !oskSym; oskShift = false; renderOsk(); } }, oskSym ? "abc" : "?123"),
+    el("button", { onmousedown: keepFocus, class: "wide", style: "max-width:260px;flex:4", onclick: () => oskPress(" ") }, "␣"),
+    el("button", { onmousedown: keepFocus, class: "wide", onclick: () => oskPress("⌫") }, "⌫")));
+  host.replaceChildren(...rows);
+}
+function renderWifi() {
+  const box = $("#wifi");
+  const head = el("div", { class: "editor-head" },
+    el("button", { class: "btn btn-ghost", onclick: () => { if (wifiSel) { wifiSel = null; renderWifi(); } else box.hidden = true; } }, wifiSel ? "‹" : t("close")),
+    el("h2", {}, wifiSel && !wifiSel.hidden ? wifiSel.ssid : t("net_setup_wifi")),
+    wifiSel ? null : el("button", { class: "btn btn-ghost", disabled: !!wifiBusy, onclick: scanWifi }, t("net_scan")));
+  let content;
+  if (!wifiSel) {
+    const rows = wifiNets.map((n) => {
+      const icon = el("span");
+      icon.innerHTML = netIcon("wifi", n.signal);
+      return el("button", { class: `wifi-row ${n.active ? "on" : ""}`, onclick: () => pickWifi(n) }, icon.firstChild,
+        el("span", { class: "w-name" }, n.ssid),
+        el("span", { class: "w-meta" }, [n.active ? t("net_connected") : null, n.secure ? "🔒" : t("net_open")].filter(Boolean).join(" · ")));
+    });
+    content = [
+      wifiBusy === "scan" ? el("p", { class: "muted" }, t("net_scanning")) : !rows.length ? el("p", { class: "muted" }, t("net_no_networks")) : null,
+      el("div", { class: "wifi-list" }, ...rows,
+        el("button", { class: "wifi-row", onclick: () => pickWifi(null) }, el("span", { class: "w-name" }, `${t("net_hidden")} …`)))];
+  } else {
+    const input = (key, type) => {
+      const i = el("input", { value: wifiSel[key], type, autocomplete: "off", autocapitalize: "off", spellcheck: "false", inputmode: osk ? "none" : "text" });
+      i.addEventListener("input", () => { wifiSel[key] = i.value; });
+      i.addEventListener("focus", () => { oskTarget = i; });
+      if (!oskTarget) oskTarget = i;
+      return i;
+    };
+    const connectBtn = el("button", { class: "btn btn-primary", disabled: !!wifiBusy, onclick: wifiConnect }, wifiBusy === "connect" ? t("net_connecting") : t("net_connect"));
+    const rows = [];
+    if (wifiSel.hidden) rows.push(field(t("net_ssid"), input("ssid", "text")));
+    if (wifiSel.secure) rows.push(field(t("net_password"), input("password", wifiShowPw ? "text" : "password")));
+    const last = rows.pop();
+    const checks = el("div", { class: "row gap" });
+    if (wifiSel.secure) {
+      const show = el("input", { type: "checkbox", checked: wifiShowPw });
+      show.addEventListener("change", () => { wifiShowPw = show.checked; oskTarget = null; renderWifi(); });
+      checks.append(el("label", { class: "check" }, show, t("show_password")));
+    }
+    if (last) {
+      const kb = el("input", { type: "checkbox", checked: osk });
+      kb.addEventListener("change", () => { osk = kb.checked; localStorage.setItem("burpi.osk", osk ? "1" : "0"); oskTarget = null; renderWifi(); });
+      checks.append(el("label", { class: "check" }, kb, t("net_keyboard")));
+    }
+    content = [el("div", { class: "card wifi-form" }, ...rows,
+      el("div", { class: "wifi-go" }, last, connectBtn),
+      checks.children.length ? checks : null,
+      osk && last ? el("div", { id: "osk", class: "osk" }) : null,
+      el("p", { class: "muted small" }, t("net_switch_note")))];
+  }
+  box.replaceChildren(head, el("div", { class: "editor-body" }, ...content));
+  renderOsk();
+  if (oskTarget && wifiSel) oskTarget.focus({ preventScroll: true });
+}
+osk = localStorage.getItem("burpi.osk") !== "0";
 
 // ---------------------------------------------------------------- software updates
 let upd = null, updBusy = false;
