@@ -22,6 +22,10 @@ class Kettle:
         pid_cfg = cfg.get("pid", {})
         self.pid = PID(pid_cfg.get("kp", 20.0), pid_cfg.get("ki", 0.03), pid_cfg.get("kd", 0.0),
                        ramp_band=pid_cfg.get("ramp_band", 3.0))
+        # Pumps stop at or above this temperature so they don't run dry or cavitate at the boil
+        # (the stock Braumeister controller does the same). None = no limit.
+        pump_max = cfg.get("pump_max_c")
+        self.pump_max_c: float | None = None if pump_max in (None, 0, "") else float(pump_max)
         cycle = cfg.get("pump_cycle") or {}
         self.pump_cycle_on_s: float = float(cycle.get("on_s", 0) or 0)
         self.pump_cycle_off_s: float = float(cycle.get("off_s", 0) or 0)
@@ -37,6 +41,7 @@ class Kettle:
         self._cycle_t = 0.0
         self._pump_rest = False
         self._applied_pump_state: bool | None = None
+        self.pumps_hot = False  # pumps held off by pump_max_c
 
     # --- commands -------------------------------------------------------
     def set_auto(self, target: float) -> None:
@@ -87,7 +92,23 @@ class Kettle:
             h.set_power(out)
         self._control_pumps(dt)
 
+    PUMP_HOT_HYSTERESIS_C = 2.0
+
     def _control_pumps(self, dt: float) -> None:
+        if self.pump_max_c is not None and self.temp is not None:
+            if self.temp >= self.pump_max_c:
+                self.pumps_hot = True
+            elif self.temp < self.pump_max_c - self.PUMP_HOT_HYSTERESIS_C:
+                self.pumps_hot = False
+        else:
+            self.pumps_hot = False
+        if self.pumps_hot:
+            # Every tick, so a pump switched on by hand from the UI is stopped as well.
+            for p in self.pumps:
+                if p.is_on:
+                    p.set(False)
+            self._applied_pump_state = None  # back to the wanted state once it has cooled
+            return
         cycling = (self.pumps_wanted and self.pump_cycle_enabled
                    and self.pump_cycle_on_s > 0 and self.pump_cycle_off_s > 0)
         if cycling:
@@ -134,6 +155,8 @@ class Kettle:
             "max_temp_c": self.max_temp_c,
             "pumps_wanted": self.pumps_wanted,
             "pump_rest": self._pump_rest,
+            "pump_max_c": self.pump_max_c,
+            "pumps_hot": self.pumps_hot,
             "locked": self.locked,
             "heaters": [{"id": h.id, "name": h.name, "power": round(h.power, 1), "watts": h.watts}
                         for h in self.heaters],

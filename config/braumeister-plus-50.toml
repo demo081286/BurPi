@@ -99,6 +99,7 @@ volume_l = 50
 boil_detect_c = 98.5     # lower this if you brew at altitude
 max_temp_c = 105
 target_tolerance_c = 0.3
+pump_max_c = 82          # pumps stop at and above this (back on below 80); remove for no limit
 
 [kettles.pid]
 kp = 25.0                # % power per degree of error
