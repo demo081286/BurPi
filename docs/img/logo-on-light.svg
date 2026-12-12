@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 150">
+  <g transform="translate(0 15)">
+  <!-- glass -->
+  <path d="M26 40h56v50a16 16 0 0 1-16 16H42a16 16 0 0 1-16-16z" fill="#f5a524"/>
+  <!-- shine -->
+  <path d="M34 50v36a8 8 0 0 0 8 8" fill="none" stroke="#ffd27a" stroke-width="5" stroke-linecap="round" opacity=".7"/>
+  <!-- handle -->
+  <path d="M82 52h8a12 12 0 0 1 12 12v8a12 12 0 0 1-12 12h-8" fill="none" stroke="#f5a524" stroke-width="9" stroke-linejoin="round"/>
+  <!-- foam -->
+  <g fill="#fff6e6">
+    <circle cx="34" cy="36" r="12"/><circle cx="53" cy="28" r="15"/><circle cx="72" cy="35" r="12"/>
+    <rect x="26" y="36" width="56" height="10" rx="3"/>
+    <path d="M60 44h12v10a6 6 0 0 1-12 0z"/>
+  </g>
+  <!-- bubbles -->
+  <g fill="#fff6e6"><circle cx="56" cy="72" r="3.2" opacity=".75"/><circle cx="66" cy="86" r="4.2" opacity=".6"/><circle cx="50" cy="94" r="2.4" opacity=".7"/></g>
+</g>
+  <text x="128" y="112" font-family="Inter Display, Inter, sans-serif" font-weight="800" font-size="92" letter-spacing="-3" fill="#1b1e24">Bur<tspan fill="#f5a524">Pi</tspan></text>
+</svg>

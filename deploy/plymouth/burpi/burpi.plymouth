@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=BurPi
+Description=BurPi boot splash: the logo on the UI's dark background, with a small loading animation.
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/burpi
+ScriptFile=/usr/share/plymouth/themes/burpi/burpi.script
