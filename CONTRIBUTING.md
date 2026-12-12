@@ -6,8 +6,12 @@ work on together.
 ## Language
 
 **Everything in the repository is in English:** code, comments, commit messages, pull request
-titles and descriptions, issues, docs and config examples. The UI itself is translated in
-`web/i18n.js` (Norwegian and English today), and new languages are very welcome there.
+titles and descriptions, issues, docs and config examples. The UI itself is translated:
+Norwegian and English live in `web/i18n.js`, the other languages in `web/lang/<code>.js`.
+To add a language, copy one of those files, import it in `web/i18n.js`, and add its code to
+`LANGUAGES` in both `web/i18n.js` and `burpi/app.py`. `tests/test_i18n.py` checks that every
+language has every string with the same `{placeholders}`. Fixes from native speakers are very
+welcome, since most translations started out machine-assisted.
 
 ## Adding your machine
 

@@ -67,7 +67,7 @@ CraftBeerPi showed that people want this. BurPi aims to make it feel like a fini
 | ✅ | Pump pauses during rests (like the original Braumeister controller) |
 | ✅ | [Brewfather](docs/brewfather.md): recipes, batches, measurements, batch status, inventory and live temperature |
 | ✅ | BeerXML import (BeerSmith, Brewer's Friend, …) and an on-screen recipe editor |
-| ✅ | Live UI over Server-Sent Events, Norwegian and English |
+| ✅ | Live UI over Server-Sent Events in 13 languages (English, Norwegian, Swedish, Danish, Finnish, Icelandic, German, French, Spanish, Portuguese, Polish, Czech, Slovak) |
 | ✅ | Session recovery after restart, CSV logs of every brew |
 | ✅ | Kettle temperature and network status in the top bar, WiFi setup and Ethernet/WiFi priority on the touch screen |
 | ✅ | API limited to the local network, one-tap updates from GitHub Releases with automatic rollback |
