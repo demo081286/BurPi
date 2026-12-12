@@ -9,7 +9,7 @@ from burpi.app import Brewery
 from burpi.config import Settings, load_config
 from burpi import network
 from burpi.network import (METRIC_OTHER, METRIC_PREFERRED, NetworkError, NetworkService, NmcliBackend,
-                           default_route_iface, split_terse, validate_wifi)
+                           default_route_iface, split_terse, validate_ipv4, validate_wifi)
 from burpi.server import make_server
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -52,14 +52,20 @@ class FakeNmcli(NmcliBackend):
         super().__init__("nmcli", route_file)
         self.calls = []
         self.metrics = metrics or {"u-eth": "-1", "u-wifi": "-1"}
+        self.ipv4 = {"u-wifi": "manual\n192.168.1.60/24\n192.168.1.1\n1.1.1.1,8.8.8.8\n"}
 
     def _run(self, *args, timeout=15):
         a = list(args)
         if a == ["-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "device", "status"]:
             return ("eth0:ethernet:connected:Wired connection 1\nwlan0:wifi:connected:Brew\\:house\n"
                     "lo:loopback:connected (externally):lo\np2p-dev-wlan0:wifi-p2p:disconnected:\n")
-        if a[:4] == ["-t", "-g", "IP4.ADDRESS", "device"]:
-            return {"eth0": "192.168.1.50/24\n", "wlan0": "192.168.1.51/24 | 10.0.0.2/8\n"}[a[-1]]
+        if a[:4] == ["-t", "-g", "IP4.ADDRESS,IP4.GATEWAY,IP4.DNS", "device"]:
+            return {"eth0": "192.168.1.50/24\n192.168.1.1\n192.168.1.1 | 1.1.1.1\n",
+                    "wlan0": "192.168.1.51/24 | 10.0.0.2/8\n\n\n"}[a[-1]]
+        if a == ["-t", "-f", "UUID,TYPE,DEVICE", "connection", "show", "--active"]:
+            return "u-eth:802-3-ethernet:eth0\nu-wifi:802-11-wireless:wlan0\nu-lo:loopback:lo\n"
+        if a[:3] == ["-t", "-g", "ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns"]:
+            return self.ipv4.get(a[-1], "auto\n\n\n\n")
         if a[:6] == ["-t", "-f", "ACTIVE,SSID,SIGNAL", "device", "wifi", "list"]:
             return "no:Other:40\nyes:Brew\\:house:77\n"
         if a[:6] == ["-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list"]:
@@ -87,7 +93,10 @@ def test_nmcli_status_and_scan(routes):
     st = nm.status()
     assert st["primary"] == "ethernet"
     assert st["ethernet"] == {"present": True, "connected": True, "device": "eth0", "connecting": False,
-                              "ip": "192.168.1.50"}
+                              "ip": "192.168.1.50", "prefix": 24, "gateway": "192.168.1.1",
+                              "dns": ["192.168.1.1", "1.1.1.1"], "ipv4": {"method": "auto"}}
+    assert st["wifi"]["ipv4"] == {"method": "manual", "address": "192.168.1.60/24", "gateway": "192.168.1.1",
+                                  "dns": ["1.1.1.1", "8.8.8.8"]}
     assert st["wifi"]["ssid"] == "Brew:house"
     assert st["wifi"]["signal"] == 77
     assert st["wifi"]["ip"] == "192.168.1.51"
@@ -153,6 +162,13 @@ def test_network_api_in_simulator(tmp_path, monkeypatch):
         assert st["primary"] == "wifi" and st["priority"] == "wifi"
         assert b.settings.get("network_priority") == "wifi"
         assert call("/network/priority", {"priority": "carrier-pigeon"})[0] == 400
+        code, st = call("/network/ip", {"link": "ethernet", "method": "manual", "address": "192.168.1.70/24",
+                                        "gateway": "192.168.1.1", "dns": "1.1.1.1"})
+        assert code == 200 and st["ethernet"]["ip"] == "192.168.1.70" and st["ethernet"]["ipv4"]["method"] == "manual"
+        code, err = call("/network/ip", {"link": "ethernet", "method": "manual", "address": "nope"})
+        assert code == 400 and "IPv4" in err["error"]
+        _, st = call("/network/ip", {"link": "ethernet", "method": "auto"})
+        assert st["ethernet"]["ip"] == "192.168.1.50"
         _, st = call("/network/disconnect", {})
         assert not st["wifi"]["connected"] and st["primary"] == "ethernet"
     finally:
@@ -197,3 +213,38 @@ def test_permission_errors_explain_the_fix(monkeypatch):
     monkeypatch.setattr(network.subprocess, "run", lambda *a, **kw: P())
     with pytest.raises(NetworkError, match="polkit"):
         NmcliBackend("nmcli").connect("Brewhouse", "hoppy-days")
+
+
+def test_ipv4_validation():
+    assert validate_ipv4({"method": "dhcp"}) == {"method": "auto"}
+    assert validate_ipv4({"method": "static", "address": "192.168.1.60", "prefix": "255.255.255.0",
+                          "gateway": "192.168.1.1", "dns": "1.1.1.1; 8.8.8.8"}) == {
+        "method": "manual", "address": "192.168.1.60/24", "gateway": "192.168.1.1", "dns": ["1.1.1.1", "8.8.8.8"]}
+    assert validate_ipv4({"method": "manual", "address": "10.0.0.5/8"})["address"] == "10.0.0.5/8"
+    bad = [{"method": "magic"}, {"method": "manual", "address": "192.168.1.300"},
+           {"method": "manual", "address": "192.168.1.0", "prefix": "24"},
+           {"method": "manual", "address": "192.168.1.255", "prefix": "24"},
+           {"method": "manual", "address": "192.168.1.60", "prefix": "33"},
+           {"method": "manual", "address": "192.168.1.60", "gateway": "10.0.0.1"},
+           {"method": "manual", "address": "192.168.1.60", "gateway": "192.168.1.60"},
+           {"method": "manual", "address": "192.168.1.60", "dns": "dns.example"},
+           {"method": "manual", "address": "192.168.1.60", "dns": "1.1.1.1 1.0.0.1 8.8.8.8 8.8.4.4"}]
+    for b in bad:
+        with pytest.raises(NetworkError):
+            validate_ipv4(b)
+
+
+def test_static_ip_and_back_to_dhcp(routes, tmp_path):
+    nm = FakeNmcli(routes)
+    net = NetworkService(Settings(tmp_path / "s.json"), backend=nm)
+    net.set_ipv4("ethernet", {"method": "manual", "address": "192.168.1.60", "prefix": "24",
+                              "gateway": "192.168.1.1", "dns": "1.1.1.1"})
+    assert nm.calls[0] == ["connection", "modify", "u-eth", "ipv4.method", "manual", "ipv4.addresses",
+                           "192.168.1.60/24", "ipv4.gateway", "192.168.1.1", "ipv4.dns", "1.1.1.1"]
+    assert nm.calls[1] == ["--wait", "20", "connection", "up", "u-eth"]
+    nm.calls.clear()
+    net.set_ipv4("wifi", {"method": "auto"})
+    assert nm.calls[0] == ["connection", "modify", "u-wifi", "ipv4.method", "auto", "ipv4.addresses", "",
+                           "ipv4.gateway", "", "ipv4.dns", ""]
+    with pytest.raises(NetworkError):
+        net.set_ipv4("bluetooth", {"method": "auto"})

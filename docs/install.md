@@ -66,6 +66,11 @@ keyboard) and choose which link is preferred when both a cable and WiFi are conn
 first by default; BurPi sets this with NetworkManager route metrics, and the other link stays up as
 a backup.
 
+Each link has **IP settings**: DHCP (the default, the router hands out the address) or a static
+address with subnet, gateway and DNS servers. WiFi needs to be connected first; Ethernet can be set
+up before the cable is plugged in. After a change, open BurPi at the new address on phones and PCs
+(a page opened at the old address follows it by itself).
+
 This uses NetworkManager (`nmcli`), the default on Raspberry Pi OS Bookworm. `install.sh` and the
 updater add a polkit rule (`/etc/polkit-1/rules.d/50-burpi-network.rules`) so the `burpi` service
 user may change the network. If you updated to 0.3.0-beta.6 from an older version through the

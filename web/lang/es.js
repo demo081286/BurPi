@@ -134,4 +134,6 @@ export default {
   bf_send_title: "Enviar a Brewfather", bf_status: "Nuevo estado", bf_send: "Enviar", bf_sent: "{n} valores enviados a Brewfather",
   bf_measuredMashPh: "pH del macerado", bf_measuredPreBoilGravity: "Densidad antes del hervido", bf_measuredBoilSize: "Volumen antes del hervido (L)",
   bf_measuredOg: "DO (OG)", bf_measuredKettleSize: "Volumen tras el hervido (L)", bf_measuredBatchSize: "Al fermentador (L)",
+  net_ip_settings: "Ajustes IP", net_dhcp: "DHCP", net_static: "IP estática", net_dhcp_help: "El router asigna a BurPi una dirección automáticamente. Es lo adecuado en la mayoría de los casos.", net_ip_address: "Dirección IP", net_ip_subnet: "Subred (24 o 255.255.255.0)", net_ip_gateway: "Puerta de enlace (router)", net_ip_dns: "Servidores DNS (separados por comas)", net_ip_note: "Si cambias la dirección, los móviles y ordenadores deben abrir BurPi en la nueva dirección.", net_ip_confirm_title: "¿Cambiar los ajustes IP?", net_ip_confirm_static: "BurPi tendrá la dirección {ip}. La conexión se reinicia y puedes perder el contacto un momento.", net_ip_confirm_dhcp: "BurPi obtendrá su dirección del router. La conexión se reinicia y la dirección puede cambiar.",
+  net_signal: "Señal", net_gateway: "Puerta de enlace", net_dns: "DNS", net_connect_network: "Conectar a una red", net_settings_btn: "Ajustes de red",
 };
