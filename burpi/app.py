@@ -20,6 +20,7 @@ from .brew.recipe import RecipeStore
 from .brew.session import Session
 from .brewfather.service import BrewfatherService
 from .config import Settings
+from .control.autotune import AutotuneError
 from .control.kettle import Kettle
 from .hal import build_hardware
 from .safety import Safety
@@ -172,6 +173,8 @@ class Brewery:
             self.session.tick(dt, self.kettles[self.session.kettle_id])
         for k in self.kettles.values():
             k.control(dt)
+            if k.mode == "autotune" and k.autotune and k.autotune.finished:
+                self._autotune_finished(k)
         self.process_s += dt
         if self.process_s >= self._next_history:
             self._next_history = self.process_s + self.HISTORY_EVERY_S
@@ -181,10 +184,22 @@ class Brewery:
             self._next_log = self.process_s + self.LOG_EVERY_S
             self._write_log_row()
 
+    def _autotune_finished(self, k: Kettle) -> None:
+        at = k.autotune
+        if at.state == "done":
+            g = at.result.to_dict()  # rounded, so the values read well in the UI
+            self._save_gains(k, g["kp"], g["ki"], g["kd"])
+            # Keep holding the tuning temperature with the new values; the brewer decides what's next.
+            k.set_auto(at.target)
+            self._emit("autotune_done", kettle=k.id, target=at.target, **at.result.to_dict())
+        else:
+            k.set_off()
+            self._emit("autotune_failed", kettle=k.id, reason=at.error or "unknown")
+
     def _history_point(self, k: Kettle) -> list:
         return [round(self.process_s, 1),
                 None if k.temp is None else round(k.temp, 2),
-                k.target if k.mode == "auto" else None,
+                k.target if k.mode in ("auto", "autotune") else None,
                 round(k.output, 1)]
 
     # --- events ----------------------------------------------------------
@@ -324,6 +339,42 @@ class Brewery:
                 k.force_pumps(bool(pumps))
                 k.pump_cycle_enabled = False
 
+    def start_autotune(self, kid: str, target: float, power: float | None = None) -> None:
+        """Find PID values for a kettle with a relay test around ``target`` (see control/autotune.py)."""
+        with self.lock:
+            k = self._kettle(kid)
+            if self.session and self.session.active:
+                raise CommandError("Finish or stop the brew before running autotune")
+            if k.locked:
+                raise CommandError("Acknowledge the safety fault first")
+            if k.temp is None:
+                raise CommandError("No temperature from the sensor")
+            try:
+                target = float(target)
+                power = 100.0 if power is None else float(power)
+            except (TypeError, ValueError):
+                raise CommandError("Autotune temperature and power must be numbers") from None
+            if target > min(k.boil_detect_c - 5.0, k.max_temp_c - 7.0):
+                raise CommandError("Autotune temperature is too close to the boil or the max temperature")
+            try:
+                k.start_autotune(target, power)
+            except AutotuneError as exc:
+                raise CommandError(str(exc)) from None
+            self._emit("autotune_started", kettle=k.id, target=target)
+
+    def cancel_autotune(self, kid: str) -> None:
+        with self.lock:
+            k = self._kettle(kid)
+            if k.mode != "autotune":
+                raise CommandError("Autotune isn't running")
+            k.set_off()
+
+    def _save_gains(self, k: Kettle, kp: float, ki: float, kd: float) -> None:
+        k.pid.set_gains(kp, ki, kd)
+        saved = self.settings.get(self._pid_key, {})
+        saved[k.id] = {"kp": kp, "ki": ki, "kd": kd}
+        self.settings.set(self._pid_key, saved)
+
     def set_switch(self, sid: str, on: bool) -> None:
         with self.lock:
             sw = self.hw.switches.get(sid)
@@ -354,7 +405,8 @@ class Brewery:
             if recipe is None:
                 raise CommandError(f"Unknown recipe '{recipe_id}'")
             kid = kettle_id or self.main_kettle.id
-            self._kettle(kid)
+            if self._kettle(kid).mode == "autotune":
+                raise CommandError("Autotune is running. Cancel it or let it finish first.")
             self.session = Session(recipe, kid, self._emit)
             self._log_path = None
             self._next_log = self.process_s
@@ -401,7 +453,6 @@ class Brewery:
                 self.language = data["language"]
                 self.settings.set("language", self.language)
             if "pid" in data:
-                saved = self.settings.get(self._pid_key, {})
                 for kid, g in data["pid"].items():
                     k = self._kettle(kid)
                     try:
@@ -410,9 +461,7 @@ class Brewery:
                         raise CommandError("PID values must be numbers") from None
                     if min(kp, ki, kd) < 0:
                         raise CommandError("PID values can't be negative")
-                    k.pid.set_gains(kp, ki, kd)
-                    saved[kid] = {"kp": kp, "ki": ki, "kd": kd}
-                self.settings.set(self._pid_key, saved)
+                    self._save_gains(k, kp, ki, kd)
 
     # --- software updates -------------------------------------------------
     @property
@@ -434,7 +483,7 @@ class Brewery:
         with self.lock:
             if self.session and self.session.active:
                 raise CommandError("Finish or stop the brew before updating")
-            if any(k.output > 0 for k in self.kettles.values()):
+            if any(k.output > 0 or k.mode == "autotune" for k in self.kettles.values()):
                 raise CommandError("Switch the heaters off before updating")
         try:
             self.updater.request_install(tag)

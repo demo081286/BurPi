@@ -59,6 +59,7 @@ CraftBeerPi showed that people want this. BurPi aims to make it feel like a fini
 |---|---|
 | ✅ | Step programs: heat, rest, action prompts, boil with hop alerts, cooling |
 | ✅ | PID with ramp band (full power until close, then gentle hold, ~0.3 °C overshoot in simulation) |
+| ✅ | PID autotune per brewer (relay test, Tyreus-Luyben PI values saved automatically) |
 | ✅ | Time-proportional SSR control, multiple elements per kettle |
 | ✅ | Pump pauses during rests (like the original Braumeister controller) |
 | ✅ | [Brewfather](docs/brewfather.md): recipes, batches, measurements, batch status, inventory and live temperature |
@@ -67,7 +68,7 @@ CraftBeerPi showed that people want this. BurPi aims to make it feel like a fini
 | ✅ | Session recovery after restart, CSV logs of every brew |
 | ✅ | API limited to the local network, one-tap updates from GitHub Releases with automatic rollback |
 | ✅ | Drivers: MAX31865 (PT100/PT1000), DS18B20, GPIO relays/SSRs, simulator |
-| 🔜 | PID autotune, fermentation control, multi-vessel (HERMS/RIMS), notifications to phone |
+| 🔜 | Fermentation control, multi-vessel (HERMS/RIMS), notifications to phone |
 
 ## Try it in 30 seconds (no hardware)
 
