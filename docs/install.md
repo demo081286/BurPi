@@ -55,6 +55,22 @@ Reboot, and the Pi starts straight into BurPi.
 
 To leave kiosk mode, plug in a keyboard and press `Alt+F4`.
 
+### Network and WiFi
+
+The top bar shows the kettle temperature next to the clock (current / set; the current value turns
+the set colour once it's reached) and an icon for the link BurPi uses: Ethernet, WiFi with signal
+bars, or a struck-through WiFi when there is no network. Tap the icon to open **Settings > Network**.
+
+There you can join a WiFi network straight from the touch screen (it has its own on-screen
+keyboard) and choose which link is preferred when both a cable and WiFi are connected. Ethernet is
+first by default; BurPi sets this with NetworkManager route metrics, and the other link stays up as
+a backup.
+
+This uses NetworkManager (`nmcli`), the default on Raspberry Pi OS Bookworm. `install.sh` and the
+updater add a polkit rule (`/etc/polkit-1/rules.d/50-burpi-network.rules`) so the `burpi` service
+user may change the network. On a system without NetworkManager the Network card says so and
+nothing else changes.
+
 ## 3. Updating
 
 Open **Settings > Software** on the touch screen or any device on your network. Choose a channel:
