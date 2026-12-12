@@ -29,6 +29,7 @@ REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 DEFAULT_REPO = "demo081286/BurPi"
 INSTALL_ROOT = Path("/opt/burpi")
 CACHE_S = 3600  # GitHub allows 60 unauthenticated API calls per hour
+VERSION_LINE = re.compile(r'^__version__\s*=\s*"([^"]+)"', re.M)
 
 
 def parse_version(tag: str) -> tuple | None:
@@ -67,6 +68,40 @@ def pick_latest(releases: list[dict], channel: str) -> dict | None:
         if best_key is None or key > best_key:
             best, best_key = r, key
     return best
+
+
+def release_version(release: Path) -> str | None:
+    """The ``__version__`` of an installed release folder, or None if it isn't readable."""
+    try:
+        text = (release / "burpi" / "__init__.py").read_text(encoding="utf-8")[:10_000]
+    except OSError:
+        return None
+    m = VERSION_LINE.search(text)
+    return m.group(1) if m and parse_version(m.group(1)) is not None else None
+
+
+def find_previous(root: Path, current: str) -> tuple[Path, str] | None:
+    """The installed release to roll back to: the newest version below ``current`` that is still
+    kept under ``root/releases`` (the updater keeps the last few). Returns (folder, version)."""
+    cur = parse_version(current)
+    releases = root / "releases"
+    if cur is None or not releases.is_dir():
+        return None
+    link = root / "current"
+    running = link.resolve() if link.is_symlink() else None
+    best = None
+    for d in releases.iterdir():
+        if d.name.startswith(".") or d.is_symlink() or not d.is_dir() or d.resolve() == running:
+            continue
+        if not (d / "burpi" / "__main__.py").is_file():
+            continue
+        version = release_version(d)
+        key = parse_version(version) if version else None
+        if key is None or key >= cur:
+            continue
+        if best is None or key > best[0] or (key == best[0] and d.stat().st_mtime > best[1].stat().st_mtime):
+            best = (key, d, version)
+    return (best[1], best[2]) if best else None
 
 
 class Updater:
@@ -118,6 +153,7 @@ class Updater:
             raise ValueError(f"Channel must be one of {', '.join(CHANNELS)}")
         out = {"current": __version__, "channel": channel, "repo": self.repo,
                "can_install": self.enabled and self.installed(), "latest": None,
+               "previous": self.previous_version(),
                "available": False, "pending": self.pending(), "status": self.status(), "error": None}
         try:
             latest = pick_latest(self.releases(force), channel)
@@ -163,6 +199,13 @@ class Updater:
                            for _, r in picked]
         return out
 
+    def previous_version(self) -> str | None:
+        """The version that "Go back" would return to, or None if there is none on this Pi."""
+        if not self.installed():
+            return None
+        prev = find_previous(self.install_root, __version__)
+        return prev[1] if prev else None
+
     # --- installing -------------------------------------------------------
     def request_install(self, tag: str) -> None:
         """Ask the root updater to install ``tag``. The caller checks that nothing is heating."""
@@ -181,3 +224,24 @@ class Updater:
         tmp.write_text(json.dumps({"tag": tag, "requested_at": time.time()}), encoding="utf-8")
         tmp.replace(self.request_path)
         log.info("Update to %s requested", tag)
+
+    def request_rollback(self, version: str) -> None:
+        """Ask the root updater to go back to the previous installed ``version``. Nothing is
+        downloaded. The caller checks that nothing is heating."""
+        if not self.enabled:
+            raise ValueError("Updates are turned off in the profile ([update] enabled = false)")
+        if not self.installed():
+            raise ValueError("Going back only works on a Pi installed with deploy/install.sh")
+        prev = self.previous_version()
+        if prev is None:
+            raise ValueError("There is no previous version on this BurPi")
+        if version != prev:
+            raise ValueError(f"The previous version is {prev}, not {version}")
+        if self.pending():
+            raise ValueError("An update is already in progress")
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        tmp = self.request_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"action": "rollback", "version": version,
+                                   "requested_at": time.time()}), encoding="utf-8")
+        tmp.replace(self.request_path)
+        log.info("Rollback to %s requested", version)

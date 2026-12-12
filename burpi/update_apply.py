@@ -14,6 +14,12 @@ script then:
 The repository comes from the root-owned profile (/etc/burpi/config.toml),
 never from the request file, and the tag must be a plain version number.
 
+"Go back" (``{"action": "rollback", "version": ...}``) switches to the previous
+release that is still kept under ``/opt/burpi/releases`` instead: nothing is
+downloaded, and the folder is picked here, never taken from the request. It
+gets the same idle check, start check and health check, and if the old version
+doesn't answer, BurPi stays on the version it ran before.
+
     python3 -m burpi.update_apply --config /etc/burpi/config.toml --data-dir /var/lib/burpi
 """
 
@@ -33,7 +39,7 @@ import urllib.request
 from pathlib import Path, PurePosixPath
 
 from .config import load_config
-from .updater import DEFAULT_REPO, INSTALL_ROOT, REPO_RE, is_valid_tag
+from .updater import DEFAULT_REPO, INSTALL_ROOT, REPO_RE, find_previous, is_valid_tag, release_version
 
 log = logging.getLogger("burpi.update")
 
@@ -180,6 +186,8 @@ def run(config_path: str, data_dir: Path, root: Path = INSTALL_ROOT) -> int:
         req = {}
     finally:
         request.unlink(missing_ok=True)  # always consume, so the .path unit doesn't loop
+    if req.get("action") == "rollback":
+        return rollback(req, config_path, data_dir, root)
     tag = req.get("tag")
     status = Status(data_dir / "update-status.json", str(tag))
     if not is_valid_tag(tag):
@@ -238,6 +246,51 @@ def run(config_path: str, data_dir: Path, root: Path = INSTALL_ROOT) -> int:
     point_current(root, previous)
     subprocess.run(["systemctl", "restart", "burpi.service"], check=False)
     status.set("rolled_back", f"{tag} did not start. Went back to {previous.name}")
+    return 1
+
+
+def rollback(req: dict, config_path: str, data_dir: Path, root: Path = INSTALL_ROOT) -> int:
+    """Go back to the previous installed release (see the module docstring)."""
+    wanted = req.get("version")
+    status = Status(data_dir / "update-status.json", f"v{wanted}")
+    status.data["action"] = "rollback"
+    current = root / "current"
+    running = current.resolve() if current.is_symlink() else None
+    running_version = release_version(running) if running else None
+    if not isinstance(wanted, str) or not is_valid_tag(wanted) or running is None or running_version is None:
+        status.set("failed", "Invalid rollback request")
+        return 1
+    prev = find_previous(root, running_version)
+    if prev is None or prev[1] != wanted:
+        status.set("failed", f"Version {wanted} is no longer on this BurPi")
+        return 1
+    target = prev[0]
+    status.data["previous"] = running.name
+    port = int(load_config(config_path)["burpi"].get("port", 8080))
+
+    try:
+        check_idle(local_state(port))
+        status.set("installing", f"Checking {wanted}")
+        smoke_test(target, config_path)
+        check_idle(local_state(port))
+    except Exception as exc:
+        status.set("failed", str(exc) if isinstance(exc, UpdateError) else f"Going back failed: {exc}")
+        log.exception("Rollback failed before switching")
+        return 1
+
+    status.set("restarting", f"Starting {wanted}")
+    install_units(target)
+    point_current(root, target)
+    subprocess.run(["systemctl", "restart", "burpi.service"], check=False)
+    if wait_healthy(port, wanted):
+        status.set("done", f"BurPi {wanted} is running")
+        return 0
+
+    log.error("%s did not answer within %d s; staying on %s", wanted, HEALTH_TIMEOUT_S, running_version)
+    install_units(running)
+    point_current(root, running)
+    subprocess.run(["systemctl", "restart", "burpi.service"], check=False)
+    status.set("failed", f"{wanted} did not start. Stayed on {running_version}")
     return 1
 
 

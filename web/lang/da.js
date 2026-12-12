@@ -93,6 +93,7 @@ export default {
   update_running: "Opdaterer til {tag} …", update_done: "BurPi {tag} kører.",
   update_failed: "Opdatering til {tag} mislykkedes.", update_rolled_back: "{tag} startede ikke. BurPi gik tilbage til den forrige version.",
   ev_update_requested: "Opdatering til {tag} startet",
+  rollback_button: "Gå tilbage til {version}", rollback_confirm_title: "Gå tilbage til {version}?", rollback_confirm_text: "BurPi genstarter med den forrige version, som stadig ligger på maskinen. Intet hentes. Skærmen er væk i cirka et minut. Starter den gamle version ikke, bliver BurPi på den, du har nu.", rollback_running: "Går tilbage til {tag} …", rollback_done: "BurPi {tag} kører igen.", rollback_failed: "Kunne ikke gå tilbage til {tag}.", ev_rollback_requested: "Går tilbage til {version}",
   about: "Om BurPi", version: "Version",
   fault_title: "Elementerne er låst af sikkerhedshensyn", acknowledge: "Kvittér",
   fault_sensor_fault: "Ingen gyldig temperatur fra sensoren. Tjek kablet og tilslutningen.",

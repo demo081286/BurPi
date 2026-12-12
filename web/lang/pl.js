@@ -93,6 +93,7 @@ export default {
   update_running: "Aktualizowanie do {tag} …", update_done: "BurPi {tag} działa.",
   update_failed: "Aktualizacja do {tag} nie powiodła się.", update_rolled_back: "{tag} nie uruchomił się. BurPi wrócił do poprzedniej wersji.",
   ev_update_requested: "Rozpoczęto aktualizację do {tag}",
+  rollback_button: "Wróć do {version}", rollback_confirm_title: "Wrócić do {version}?", rollback_confirm_text: "BurPi uruchomi się ponownie z poprzednią wersją, która nadal jest na urządzeniu. Nic nie jest pobierane. Ekran zniknie na około minutę. Jeśli stara wersja się nie uruchomi, BurPi zostanie przy obecnej.", rollback_running: "Powrót do {tag} …", rollback_done: "BurPi {tag} znów działa.", rollback_failed: "Nie udało się wrócić do {tag}.", ev_rollback_requested: "Powrót do {version}",
   about: "O BurPi", version: "Wersja",
   fault_title: "Grzałki zablokowane ze względów bezpieczeństwa", acknowledge: "Potwierdź",
   fault_sensor_fault: "Brak prawidłowej temperatury z czujnika. Sprawdź przewód i połączenie.",

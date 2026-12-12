@@ -1412,9 +1412,9 @@ function renderUpdate() {
     ...(upd.latest ? [el("dt", {}, t("update_newest", { channel: t(`channel_${upd.channel}`) })), el("dd", {}, upd.latest.tag_name)] : []))];
   const st = upd.status;
   if (upd.pending || (st && !UPD_FINAL.includes(st.state) && Date.now() / 1000 - st.time < 900)) {
-    parts.push(el("p", { class: "notice" }, t("update_running", { tag: st ? st.tag : "" }), st && st.message ? ` ${st.message}` : ""));
+    parts.push(el("p", { class: "notice" }, t(`${updKind(st)}_running`, { tag: st ? st.tag : "" }), st && st.message ? ` ${st.message}` : ""));
   } else if (st && Date.now() / 1000 - st.time < 3600) {
-    parts.push(el("p", { class: st.state === "done" ? "small" : "notice" }, t(`update_${st.state}`, { tag: st.tag }), st.state === "done" ? "" : ` ${st.message}`));
+    parts.push(el("p", { class: st.state === "done" ? "small" : "notice" }, t(`${updKind(st)}_${st.state}`, { tag: st.tag }), st.state === "done" ? "" : ` ${st.message}`));
   }
   if (upd.error) parts.push(el("p", { class: "muted small" }, t("update_error")));
   else if (!upd.latest) parts.push(el("p", { class: "muted small" }, t("update_none")));
@@ -1425,20 +1425,37 @@ function renderUpdate() {
       onclick: () => installUpdate(upd.latest.tag_name) }, t("update_install", { tag: upd.latest.tag_name })));
   } else parts.push(el("p", { class: "muted small" }, t("update_latest")));
   parts.push(el("button", { class: "btn btn-ghost", disabled: updBusy, onclick: () => loadUpdate(true) }, updBusy ? t("update_checking") : t("update_check")));
+  if (upd.previous && upd.can_install) {
+    parts.push(el("button", { class: "btn btn-ghost", disabled: upd.pending,
+      onclick: () => rollback(upd.previous) }, t("rollback_button", { version: upd.previous })));
+  }
   body.replaceChildren(el("div", { class: "ctrl" }, ...parts));
 }
+const updKind = (st) => (st && st.action === "rollback" ? "rollback" : "update");
 async function installUpdate(tag) {
   if (!(await confirmDialog(t("update_confirm_title", { tag }), t("update_confirm_text"), t("update_install", { tag })))) return;
   await api("update/install", { tag });
   toast(t("update_running", { tag }));
+  watchUpdate(tag, "update");
+}
+// Go back to the previous version that is still installed on the Pi (nothing is downloaded).
+async function rollback(version) {
+  if (!(await confirmDialog(t("rollback_confirm_title", { version }), t("rollback_confirm_text"),
+    t("rollback_button", { version })))) return;
+  await api("update/rollback", { version });
+  const tag = `v${version}`;
+  toast(t("rollback_running", { tag }));
+  watchUpdate(tag, "rollback");
+}
+function watchUpdate(tag, kind) {
   const until = Date.now() + 5 * 60 * 1000;
   const poll = async () => {
     try {
       upd = await fetch("/api/update").then((r) => r.json());
       renderUpdate();
       const st = upd.status;
-      if (st && st.tag === tag && UPD_FINAL.includes(st.state) && !upd.pending) {
-        toast(t(`update_${st.state}`, { tag }), st.state !== "done");
+      if (st && st.tag === tag && updKind(st) === kind && UPD_FINAL.includes(st.state) && !upd.pending) {
+        toast(t(`${updKind(st)}_${st.state}`, { tag }), st.state !== "done");
         if (st.state === "done") setTimeout(() => location.reload(), 1500);
         return;
       }

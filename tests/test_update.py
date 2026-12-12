@@ -1,5 +1,7 @@
 import io
 import json
+import os
+import re
 import tarfile
 from pathlib import Path
 
@@ -9,7 +11,7 @@ import burpi
 from burpi import update_apply
 from burpi.app import Brewery, CommandError
 from burpi.config import load_config
-from burpi.updater import Updater, parse_version, pick_latest
+from burpi.updater import Updater, find_previous, parse_version, pick_latest, release_version
 
 ROOT = Path(__file__).resolve().parent.parent
 PROFILE = ROOT / "config" / "braumeister-plus-50.toml"
@@ -209,3 +211,131 @@ def test_update_rejects_bad_request(install):
 
 def test_version_is_a_valid_tag():
     assert parse_version(burpi.__version__) is not None
+
+
+# --- going back to the previous version -------------------------------------
+
+def fake_release(root: Path, name: str, version: str, mtime: float | None = None) -> Path:
+    d = root / "releases" / name
+    (d / "burpi").mkdir(parents=True)
+    for src in (ROOT / "burpi").glob("*.py"):
+        (d / "burpi" / src.name).write_bytes(src.read_bytes())
+    for sub in ("brew", "brewfather", "control", "hal"):
+        (d / "burpi" / sub).mkdir()
+        for src in (ROOT / "burpi" / sub).glob("*.py"):
+            (d / "burpi" / sub / src.name).write_bytes(src.read_bytes())
+    init = d / "burpi" / "__init__.py"
+    init.write_text(re.sub(r'__version__ = "[^"]+"', f'__version__ = "{version}"', init.read_text()))
+    if mtime is not None:
+        os.utime(d, (mtime, mtime))
+    return d
+
+
+@pytest.fixture
+def installed(tmp_path):
+    root = tmp_path / "opt"
+    fake_release(root, "local-v0.2.0-20261201", "0.2.0", 1000)
+    fake_release(root, "v0.3.0", "0.3.0", 2000)
+    cur = fake_release(root, "v0.4.0-beta.1", "0.4.0-beta.1", 3000)
+    fake_release(root, "v0.5.0-beta.1", "0.5.0-beta.1", 500)  # newer than current: never "back"
+    (root / "releases" / ".tmp-v9.0.0").mkdir()
+    (root / "current").symlink_to(cur)
+    return root
+
+
+def test_find_previous_picks_newest_older_version(installed):
+    assert find_previous(installed, "0.4.0-beta.1")[1] == "0.3.0"
+    assert find_previous(installed, "0.3.0")[1] == "0.2.0"
+    assert find_previous(installed, "0.2.0") is None
+    assert find_previous(installed, "not a version") is None
+    assert release_version(installed / "releases" / "v0.3.0") == "0.3.0"
+    assert release_version(installed / "releases" / "missing") is None
+
+
+def test_request_rollback(installed, tmp_path, monkeypatch):
+    monkeypatch.setattr("burpi.updater.__version__", "0.4.0-beta.1")
+    u = Updater({}, tmp_path / "data", fetch=lambda url: RELEASES, install_root=installed)
+    assert u.check("stable")["previous"] == "0.3.0"
+    with pytest.raises(ValueError, match="previous version is 0.3.0"):
+        u.request_rollback("0.2.0")
+    u.request_rollback("0.3.0")
+    assert json.loads(u.request_path.read_text()) | {"requested_at": 0} == \
+        {"action": "rollback", "version": "0.3.0", "requested_at": 0}
+    with pytest.raises(ValueError, match="already"):
+        u.request_rollback("0.3.0")
+
+
+def test_no_rollback_from_a_checkout(tmp_path):
+    u = Updater({}, tmp_path, fetch=lambda url: RELEASES, install_root=tmp_path / "nothing")
+    assert u.check("stable")["previous"] is None
+    with pytest.raises(ValueError, match="install.sh"):
+        u.request_rollback("0.3.0")
+
+
+def test_brewery_refuses_rollback_while_brewing(tmp_path, installed, monkeypatch):
+    monkeypatch.setattr("burpi.updater.__version__", "0.4.0-beta.1")
+    b = Brewery(load_config(PROFILE), simulate=True, data_dir=tmp_path / "bdata")
+    try:
+        b.updater = Updater({}, tmp_path / "data", fetch=lambda url: RELEASES, install_root=installed)
+        b.start_session("water-test")
+        with pytest.raises(CommandError, match="brew"):
+            b.request_rollback("0.3.0")
+        b.session_command("stop")
+        b.request_rollback("0.3.0")
+        assert b.updater.pending()
+    finally:
+        b.close()
+
+
+@pytest.fixture
+def rollback_env(installed, tmp_path, monkeypatch):
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "update-request.json").write_text(json.dumps({"action": "rollback", "version": "0.3.0"}))
+    restarts = []
+    monkeypatch.setattr(update_apply, "_get", lambda url, **kw: pytest.fail("rollback must not download"))
+    monkeypatch.setattr(update_apply, "SYSTEMD_DIR", tmp_path / "systemd")
+    monkeypatch.setattr(update_apply, "POLKIT_RULE", ("burpi-network.rules", tmp_path / "polkit" / "50-burpi.rules"))
+    monkeypatch.setattr(update_apply.subprocess, "run", lambda cmd, **kw: restarts.append(cmd)
+                        if cmd[0] == "systemctl" else _real_run(cmd, **kw))
+    monkeypatch.setattr(update_apply, "local_state", lambda port: None)
+    return installed, data, restarts
+
+
+def test_rollback_switches_to_previous(rollback_env, monkeypatch):
+    root, data, restarts = rollback_env
+    monkeypatch.setattr(update_apply, "wait_healthy", lambda port, version: version == "0.3.0")
+    assert update_apply.run(str(PROFILE), data, root) == 0
+    assert (root / "current").resolve().name == "v0.3.0"
+    assert ["systemctl", "restart", "burpi.service"] in restarts
+    assert not (data / "update-request.json").exists()
+    st = json.loads((data / "update-status.json").read_text())
+    assert st["state"] == "done" and st["action"] == "rollback" and st["tag"] == "v0.3.0"
+    assert (root / "releases" / "v0.4.0-beta.1").is_dir()  # kept, so it can be installed again
+
+
+def test_rollback_stays_when_old_version_does_not_start(rollback_env, monkeypatch):
+    root, data, restarts = rollback_env
+    monkeypatch.setattr(update_apply, "wait_healthy", lambda port, version: False)
+    assert update_apply.run(str(PROFILE), data, root) == 1
+    assert (root / "current").resolve().name == "v0.4.0-beta.1"
+    assert restarts.count(["systemctl", "restart", "burpi.service"]) == 2
+    assert json.loads((data / "update-status.json").read_text())["state"] == "failed"
+
+
+def test_rollback_refused_while_heating(rollback_env, monkeypatch):
+    root, data, restarts = rollback_env
+    monkeypatch.setattr(update_apply, "local_state", lambda port: {"kettles": [{"output": 40}]})
+    assert update_apply.run(str(PROFILE), data, root) == 1
+    assert (root / "current").resolve().name == "v0.4.0-beta.1"
+    assert restarts == []
+    assert "heating" in json.loads((data / "update-status.json").read_text())["message"]
+
+
+@pytest.mark.parametrize("version", ["0.2.0", "../../etc", None, "0.5.0-beta.1"])
+def test_rollback_only_to_the_previous_version(rollback_env, version):
+    root, data, restarts = rollback_env
+    (data / "update-request.json").write_text(json.dumps({"action": "rollback", "version": version}))
+    assert update_apply.run(str(PROFILE), data, root) == 1
+    assert (root / "current").resolve().name == "v0.4.0-beta.1"
+    assert restarts == []

@@ -104,6 +104,18 @@ Each version lives in `/opt/burpi/releases/`, and `/opt/burpi/current` points at
 runs. The last three are kept. Your profile in `/etc/burpi/config.toml` and your recipes, logs and
 settings in `/var/lib/burpi` are never touched.
 
+### Going back to the previous version
+
+If a new version gives you trouble, press **Go back to …** under **Settings > Software**. It
+switches back to the newest older version that is still kept in `/opt/burpi/releases/`, so nothing
+is downloaded and it works without internet. It has the same checks as an update: BurPi refuses
+while a brew is running or an element is on, checks that the old version starts with your profile,
+and stays on the version you have now if the old one doesn't answer within 60 seconds. The newer
+version stays installed, so **Update** can bring it back later.
+
+The button shows up from version 0.4.0, when an older version is still on the Pi. Your recipes and settings are kept, but a setting that only the newer version knows about
+is ignored by the older one.
+
 To install from a git checkout instead (for development):
 
 ```bash
