@@ -2,6 +2,10 @@
 # Install BurPi on Raspberry Pi OS (Bookworm or newer). Run from the repo folder:
 #   sudo ./deploy/install.sh config/braumeister-plus-50.toml
 #
+# On Raspberry Pi OS with desktop it also sets up kiosk mode: Chromium full screen on the
+# display, desktop auto-login and no screen blanking. Skip that with BURPI_KIOSK=0:
+#   sudo BURPI_KIOSK=0 ./deploy/install.sh
+#
 # Layout:  /opt/burpi/releases/<version>/   one folder per installed version
 #          /opt/burpi/current -> releases/… the version that runs
 # The Update button in Settings adds releases and moves `current` (see burpi/update_apply.py).
@@ -49,6 +53,27 @@ if [ -d /etc/polkit-1/rules.d ]; then
   cp deploy/burpi-network.rules /etc/polkit-1/rules.d/50-burpi-network.rules
 fi
 
+echo "==> Kiosk (full-screen UI on the display)"
+KIOSK_NOTE=""
+if [ "${BURPI_KIOSK:-1}" = "0" ]; then
+  rm -f /etc/xdg/autostart/burpi-kiosk.desktop
+  KIOSK_NOTE="skipped (BURPI_KIOSK=0)"
+elif ! ls /usr/share/wayland-sessions/*.desktop /usr/share/xsessions/*.desktop >/dev/null 2>&1; then
+  KIOSK_NOTE="no desktop installed (Raspberry Pi OS Lite?); use a phone or PC, see docs/install.md"
+else
+  if ! command -v chromium >/dev/null && ! command -v chromium-browser >/dev/null; then
+    apt-get install -y -qq chromium || apt-get install -y -qq chromium-browser \
+      || echo "Could not install Chromium; the kiosk won't start until it is installed"
+  fi
+  mkdir -p /etc/xdg/autostart
+  cp deploy/burpi-kiosk.desktop /etc/xdg/autostart/burpi-kiosk.desktop
+  if command -v raspi-config >/dev/null; then
+    raspi-config nonint do_boot_behaviour B4 || true   # boot to desktop, logged in
+    raspi-config nonint do_blanking 1 || true          # screen never blanks
+  fi
+  KIOSK_NOTE="starts on the display after a reboot (log: journalctl -t burpi-kiosk)"
+fi
+
 echo "==> Service"
 systemctl daemon-reload
 systemctl enable burpi-update.path
@@ -58,6 +83,7 @@ if [ -n "$NEED_REBOOT" ]; then
   systemctl stop burpi.service || true
   echo
   echo "$NEED_REBOOT was just enabled and needs a reboot. BurPi starts on its own after:"
+  echo "(Kiosk: $KIOSK_NOTE)"
   echo "  sudo reboot"
   exit 0
 fi
@@ -77,6 +103,5 @@ BurPi is installed.
   Profile: /etc/burpi/config.toml  (edit, then: sudo systemctl restart burpi)
   Logs:    journalctl -u burpi -f
   Updates: Settings > Software in the UI (log: journalctl -u burpi-update)
-
-For the full-screen touch UI, see docs/install.md ("Kiosk mode").
+  Kiosk:   $KIOSK_NOTE
 EOT
