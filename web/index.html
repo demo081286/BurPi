@@ -151,11 +151,8 @@
       <div class="page-head"><h1 data-t="settings_title"></h1></div>
       <div class="settings-grid">
         <div class="card">
-          <div class="eyebrow" data-t="language"></div>
-          <div class="segmented" id="lang-seg">
-            <button data-lang="nb">Norsk</button>
-            <button data-lang="en">English</button>
-          </div>
+          <div class="eyebrow" id="lang-label" data-t="language"></div>
+          <div class="field"><select id="lang-select" aria-labelledby="lang-label"></select></div>
           <div class="eyebrow" style="margin-top:16px" data-t="temp_unit"></div>
           <div class="segmented" id="unit-seg">
             <button data-unit="C">°C</button>

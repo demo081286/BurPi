@@ -1,4 +1,36 @@
-// BurPi UI strings. Add a language by copying the "en" block.
+// BurPi UI strings. Norwegian and English live here; the other languages are in
+// web/lang/<code>.js. Add a language by copying the "en" block into a new file,
+// importing it below, adding it to LANGUAGES and to LANGUAGES in burpi/app.py.
+// Missing keys fall back to English.
+import cs from "./lang/cs.js";
+import da from "./lang/da.js";
+import de from "./lang/de.js";
+import es from "./lang/es.js";
+import fi from "./lang/fi.js";
+import fr from "./lang/fr.js";
+import is from "./lang/is.js";
+import pl from "./lang/pl.js";
+import pt from "./lang/pt.js";
+import sk from "./lang/sk.js";
+import sv from "./lang/sv.js";
+
+// Shown in the language menu, sorted by native name.
+export const LANGUAGES = [
+  { code: "cs", name: "Čeština", locale: "cs-CZ" },
+  { code: "da", name: "Dansk", locale: "da-DK" },
+  { code: "de", name: "Deutsch", locale: "de-DE" },
+  { code: "en", name: "English", locale: "en-GB" },
+  { code: "es", name: "Español", locale: "es-ES" },
+  { code: "fr", name: "Français", locale: "fr-FR" },
+  { code: "is", name: "Íslenska", locale: "is-IS" },
+  { code: "nb", name: "Norsk", locale: "nb-NO" },
+  { code: "pl", name: "Polski", locale: "pl-PL" },
+  { code: "pt", name: "Português", locale: "pt-PT" },
+  { code: "sk", name: "Slovenčina", locale: "sk-SK" },
+  { code: "fi", name: "Suomi", locale: "fi-FI" },
+  { code: "sv", name: "Svenska", locale: "sv-SE" },
+];
+
 export const STRINGS = {
   nb: {
     tab_brew: "Brygg", tab_manual: "Manuell", tab_recipes: "Oppskrifter", tab_settings: "Innstillinger",
@@ -45,6 +77,7 @@ export const STRINGS = {
     at_reason_fault: "sikkerhetsfeil", at_reason_sensor: "ingen temperatur fra sensoren", at_reason_timeout: "tok for lang tid",
     at_reason_overshoot: "temperaturen gikk for høyt", at_reason_no_oscillation: "fikk ingen tydelig svingning",
     sim_title: "Simulator", sim_help: "Test sikkerhetsfunksjonene uten maskinvare.",
+    dur_hm: "{h} t {m} min", dur_lt_min: "under 1 min",
     brewer: "Brygger", brewer_choose: "Maskinprofil", brewer_custom: "egen", brewer_hardware: "Maskinvare", pump: "Pumpe",
     brewer_hw_help: "Styrer elementer og pumper gjennom GPIO-pinnene i profilen.",
     brewer_sim_help: "Ingen maskinvare brukes. Fint for å prøve BurPi før noe er koblet til.",
@@ -186,6 +219,7 @@ export const STRINGS = {
     at_reason_fault: "safety fault", at_reason_sensor: "no temperature from the sensor", at_reason_timeout: "took too long",
     at_reason_overshoot: "the temperature went too high", at_reason_no_oscillation: "no clear swing",
     sim_title: "Simulator", sim_help: "Try the safety features without hardware.",
+    dur_hm: "{h} h {m} min", dur_lt_min: "under 1 min",
     brewer: "Brewer", brewer_choose: "Machine profile", brewer_custom: "custom", brewer_hardware: "Hardware", pump: "Pump",
     brewer_hw_help: "Drives the elements and pumps through the GPIO pins in the profile.",
     brewer_sim_help: "No hardware is used. Good for trying BurPi before anything is wired up.",
@@ -282,4 +316,5 @@ export const STRINGS = {
     bf_measuredMashPh: "Mash pH", bf_measuredPreBoilGravity: "Pre-boil gravity", bf_measuredBoilSize: "Pre-boil volume (L)",
     bf_measuredOg: "OG", bf_measuredKettleSize: "Post-boil volume (L)", bf_measuredBatchSize: "Into fermenter (L)",
   },
+  cs, da, de, es, fi, fr, is, pl, pt, sk, sv,
 };
