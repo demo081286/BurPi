@@ -1116,11 +1116,15 @@ function renderNetwork(n) {
   const both = n.ethernet.connected && n.wifi.connected;
   const line = (kind, s, name, detail) => {
     const sub = !s.present ? t("net_no_adapter") : s.connecting ? t("net_connecting") : !s.connected ? t("net_not_connected")
-      : [detail, s.ip, both && n.primary === kind ? t("net_in_use") : null].filter(Boolean).join(" · ");
+      : [detail, s.ip, s.ipv4 ? t(s.ipv4.method === "manual" ? "net_static" : "net_dhcp") : null,
+        both && n.primary === kind ? t("net_in_use") : null].filter(Boolean).join(" · ");
     const icon = el("span");
     icon.innerHTML = netIcon(s.connected ? kind : kind === "wifi" ? null : "ethernet", s.signal);
+    // WiFi needs a network to attach the address to; Ethernet can be set up before the cable is in.
+    const canIp = s.present && (kind === "ethernet" || s.connected);
     return el("div", { class: `net-line ${s.connected ? "on" : ""}` }, icon.firstChild,
-      el("div", { class: "nl-text" }, el("strong", {}, name), el("span", { class: "nl-sub" }, sub)));
+      el("div", { class: "nl-text" }, el("strong", {}, name), el("span", { class: "nl-sub" }, sub)),
+      canIp ? el("button", { class: "btn btn-ghost btn-sm", onclick: () => openIp(kind) }, t("net_ip_settings")) : null);
   };
   const prio = el("div", { class: "segmented" }, ...["ethernet", "wifi"].map((p) =>
     el("button", { class: n.priority === p ? "on" : "", onclick: () => setNetPriority(p) }, t(`net_prio_${p}`))));
@@ -1190,9 +1194,16 @@ function oskPress(key) {
   if (oskShift && key.length === 1) { oskShift = false; renderOsk(); }
 }
 const keepFocus = (e) => e.preventDefault();  // keep the caret in the field while tapping keys
-function renderOsk() {
-  const host = $("#osk");
+const OSK_IP = ["123", "456", "789", ".0,"];
+function renderOsk(sel = "#osk", layout = "text") {
+  const host = $(sel);
   if (!host) return;
+  if (layout === "ip") {
+    host.replaceChildren(...OSK_IP.map((r) => el("div", { class: "osk-row" },
+      ...[...r].map((c) => el("button", { onmousedown: keepFocus, onclick: () => oskPress(c) }, c)))),
+    el("div", { class: "osk-row" }, el("button", { class: "wide", onmousedown: keepFocus, onclick: () => oskPress("⌫") }, "⌫")));
+    return;
+  }
   const rows = (oskSym ? OSK_SYMBOLS : OSK_LETTERS).map((r) =>
     el("div", { class: "osk-row" }, ...[...r].map((c) => {
       const ch = oskShift ? c.toUpperCase() : c;
@@ -1260,6 +1271,73 @@ function renderWifi() {
   if (oskTarget && wifiSel) oskTarget.focus({ preventScroll: true });
 }
 osk = localStorage.getItem("burpi.osk") !== "0";
+
+
+// ---------------------------------------------------------------- IP address (DHCP or static)
+let ipDraft = null, ipBusy = false;
+function openIp(kind) {
+  const s = S.network[kind];
+  const cfg = s.ipv4 || { method: "auto" };
+  const [addr, prefix] = (cfg.address || "").split("/");
+  // Static fields start from the saved static setup, or else from what DHCP handed out now.
+  ipDraft = { link: kind, method: cfg.method, oldIp: s.ip,
+    address: addr || s.ip || "", prefix: prefix || String(s.prefix || 24),
+    gateway: cfg.method === "manual" ? cfg.gateway || "" : s.gateway || "",
+    dns: (cfg.method === "manual" ? cfg.dns : s.dns || []).join(", ") };
+  oskTarget = null;
+  $("#ipcfg").hidden = false;
+  renderIp();
+}
+function renderIp() {
+  const box = $("#ipcfg");
+  const d = ipDraft;
+  const seg = el("div", { class: "segmented" }, ...["auto", "manual"].map((m) =>
+    el("button", { class: d.method === m ? "on" : "", onclick: () => { d.method = m; oskTarget = null; renderIp(); } }, t(m === "auto" ? "net_dhcp" : "net_static"))));
+  const input = (key, label, cls = "") => {
+    const i = el("input", { value: d[key], inputmode: osk ? "none" : "decimal", autocomplete: "off", spellcheck: "false" });
+    i.addEventListener("input", () => { d[key] = i.value; });
+    i.addEventListener("focus", () => { oskTarget = i; });
+    if (!oskTarget) oskTarget = i;
+    return field(label, i, cls);
+  };
+  const parts = [seg];
+  if (d.method === "manual") {
+    parts.push(el("div", { class: "ip-grid" },
+      input("address", t("net_ip_address")), input("prefix", t("net_ip_subnet")),
+      input("gateway", t("net_ip_gateway")), input("dns", t("net_ip_dns"))));
+    const kb = el("input", { type: "checkbox", checked: osk });
+    kb.addEventListener("change", () => { osk = kb.checked; localStorage.setItem("burpi.osk", osk ? "1" : "0"); oskTarget = null; renderIp(); });
+    parts.push(el("label", { class: "check" }, kb, t("net_keyboard")));
+    if (osk) parts.push(el("div", { id: "osk-ip", class: "osk osk-ip" }));
+  } else parts.push(el("p", { class: "muted small" }, t("net_dhcp_help")));
+  parts.push(el("p", { class: "muted small" }, t("net_ip_note")));
+  box.replaceChildren(
+    el("div", { class: "editor-head" },
+      el("button", { class: "btn btn-ghost", onclick: () => { box.hidden = true; } }, t("cancel")),
+      el("h2", {}, `${t("net_ip_settings")} · ${t(d.link === "wifi" ? "net_wifi" : "net_ethernet")}`),
+      el("button", { class: "btn btn-primary", disabled: ipBusy, onclick: saveIp }, ipBusy ? t("net_connecting") : t("save"))),
+    el("div", { class: "editor-body" }, el("div", { class: "card" }, ...parts)));
+  renderOsk("#osk-ip", "ip");
+  if (oskTarget) oskTarget.focus({ preventScroll: true });
+}
+async function saveIp() {
+  const d = ipDraft;
+  const text = d.method === "manual" ? t("net_ip_confirm_static", { ip: d.address.split("/")[0] }) : t("net_ip_confirm_dhcp");
+  if (!(await confirmDialog(t("net_ip_confirm_title"), text, t("save")))) return;
+  ipBusy = true; renderIp();
+  try {
+    setNetwork(await api("network/ip", { link: d.link, method: d.method, address: d.address, prefix: d.prefix, gateway: d.gateway, dns: d.dns }));
+    $("#ipcfg").hidden = true;
+    toast(t("saved"));
+    // This page was opened at the old address: follow BurPi to the new one.
+    const newIp = S.network[d.link].ip;
+    if (d.oldIp && location.hostname === d.oldIp && newIp && newIp !== d.oldIp) {
+      setTimeout(() => { location.href = `${location.protocol}//${newIp}${location.port ? `:${location.port}` : ""}/`; }, 1500);
+    }
+  } catch { /* the error is shown as a toast */ }
+  ipBusy = false;
+  if (!$("#ipcfg").hidden) renderIp();
+}
 
 // ---------------------------------------------------------------- software updates
 let upd = null, updBusy = false;

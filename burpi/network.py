@@ -16,6 +16,7 @@ adds a polkit rule for that (``deploy/burpi-network.rules``).
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 import os
 import shutil
@@ -62,6 +63,61 @@ def validate_wifi(ssid: str, password: str) -> None:
     if password and not (8 <= len(password) <= 63 and password.isprintable()
                          or len(password) == 64 and all(c in "0123456789abcdefABCDEF" for c in password)):
         raise NetworkError("A WiFi password has 8-63 characters")
+
+
+def validate_ipv4(data: dict) -> dict:
+    """Check an IP setup from the UI and return it normalised.
+
+    ``{"method": "auto"}`` is DHCP. ``{"method": "manual", "address": "192.168.1.60",
+    "prefix": "24" or "255.255.255.0", "gateway": "192.168.1.1", "dns": "1.1.1.1, 8.8.8.8"}``
+    is a static address; the prefix may also be given as ``address/24``.
+    """
+    method = str(data.get("method", "")).strip()
+    if method in ("auto", "dhcp"):
+        return {"method": "auto"}
+    if method not in ("manual", "static"):
+        raise NetworkError("Choose DHCP or a static address")
+    addr = str(data.get("address", "")).strip()
+    prefix = str(data.get("prefix", "")).strip()
+    if "/" in addr:
+        addr, prefix = addr.split("/", 1)
+    try:
+        ip = ipaddress.IPv4Address(addr)
+    except ValueError:
+        raise NetworkError(f"'{addr}' is not an IPv4 address like 192.168.1.60") from None
+    try:
+        iface = ipaddress.IPv4Interface(f"{ip}/{prefix or 24}")
+    except ValueError:
+        raise NetworkError(f"'{prefix}' is not a subnet: use e.g. 24 or 255.255.255.0") from None
+    if not 8 <= iface.network.prefixlen <= 30:
+        raise NetworkError("The subnet must be between /8 and /30")
+    if ip in (iface.network.network_address, iface.network.broadcast_address):
+        raise NetworkError(f"{ip} can't be used by a device on {iface.network}")
+    if ip.is_loopback or ip.is_multicast or ip.is_unspecified:
+        raise NetworkError(f"{ip} can't be used here")
+    gw = str(data.get("gateway", "")).strip()
+    if gw:
+        try:
+            gw_ip = ipaddress.IPv4Address(gw)
+        except ValueError:
+            raise NetworkError(f"The gateway '{gw}' is not an IPv4 address") from None
+        if gw_ip not in iface.network:
+            raise NetworkError(f"The gateway {gw} is not on the same network as {iface.with_prefixlen}")
+        if gw_ip == ip:
+            raise NetworkError("The gateway can't be BurPi's own address")
+    raw_dns = data.get("dns", "")
+    parts = raw_dns if isinstance(raw_dns, list) else str(raw_dns).replace(";", ",").replace(" ", ",").split(",")
+    dns = []
+    for d in (str(x).strip() for x in parts):
+        if not d:
+            continue
+        try:
+            dns.append(str(ipaddress.IPv4Address(d)))
+        except ValueError:
+            raise NetworkError(f"The DNS server '{d}' is not an IPv4 address") from None
+    if len(dns) > 3:
+        raise NetworkError("Give at most three DNS servers")
+    return {"method": "manual", "address": iface.with_prefixlen, "gateway": gw, "dns": dns}
 
 
 def default_route_iface(route_file: str | Path = "/proc/net/route") -> str | None:
@@ -119,13 +175,46 @@ class NmcliBackend:
                 out.append({"device": f[0], "kind": f[1], "state": f[2], "connection": f[3]})
         return out
 
-    def _ip(self, device: str) -> str | None:
+    def _ip(self, device: str) -> dict:
+        """The address, prefix, gateway and DNS servers a device has right now (DHCP or static)."""
         try:
-            out = self._run("-t", "-g", "IP4.ADDRESS", "device", "show", device).strip()
+            out = self._run("-t", "-g", "IP4.ADDRESS,IP4.GATEWAY,IP4.DNS", "device", "show", device)
         except NetworkError:
-            return None
-        first = out.split("|")[0].strip()
-        return first.split("/")[0] or None if first else None
+            return {}
+        lines = (out.splitlines() + ["", "", ""])[:3]
+        first = lines[0].split("|")[0].strip()
+        info: dict = {}
+        if first:
+            addr, _, prefix = first.partition("/")
+            info["ip"] = addr
+            if prefix.isdigit():
+                info["prefix"] = int(prefix)
+        if lines[1].strip():
+            info["gateway"] = lines[1].strip()
+        dns = [d.strip() for d in lines[2].split("|") if d.strip()]
+        if dns:
+            info["dns"] = dns
+        return info
+
+    def _active(self) -> dict[str, str]:
+        """device -> UUID of the connection active on it."""
+        out = {}
+        for f in self._rows("-f", "UUID,TYPE,DEVICE", "connection", "show", "--active"):
+            if len(f) >= 3 and f[2]:
+                out[f[2]] = f[0]
+        return out
+
+    def _ipv4_setting(self, uuid: str) -> dict:
+        """What the saved connection asks for: DHCP ("auto") or a static address."""
+        out = self._run("-t", "-g", "ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns", "connection", "show", uuid)
+        lines = (out.splitlines() + ["", "", "", ""])[:4]
+        method = lines[0].strip() or "auto"
+        cfg: dict = {"method": "manual" if method == "manual" else "auto"}
+        if method == "manual":
+            cfg["address"] = lines[1].split(",")[0].strip()
+            cfg["gateway"] = lines[2].strip()
+            cfg["dns"] = [d.strip() for d in lines[3].split(",") if d.strip()]
+        return cfg
 
     def status(self) -> dict:
         st = {"ethernet": {"present": False, "connected": False},
@@ -138,7 +227,18 @@ class NmcliBackend:
             cur.update(present=True, connected=connected, device=d["device"],
                        connecting=d["state"].startswith("connecting"))
             if connected:
-                cur["ip"] = self._ip(d["device"])
+                cur.update(self._ip(d["device"]))
+        try:
+            active = self._active()
+        except NetworkError:
+            active = {}
+        for kind in PRIORITIES:
+            uuid = active.get(st[kind].get("device"))
+            if uuid:
+                try:
+                    st[kind]["ipv4"] = self._ipv4_setting(uuid)
+                except NetworkError:
+                    pass
         wifi = st["wifi"]
         if wifi["connected"]:
             try:
@@ -199,6 +299,31 @@ class NmcliBackend:
     def disconnect(self, device: str) -> None:
         self._run("device", "disconnect", device)
 
+    def set_ipv4(self, kind: str, cfg: dict) -> None:
+        dev = next((d for d in self.devices() if d["kind"] == kind), None)
+        if not dev:
+            raise NetworkError(f"No {'WiFi' if kind == 'wifi' else 'Ethernet'} adapter found")
+        uuid = self._active().get(dev["device"])
+        if not uuid and kind == "wifi":
+            raise NetworkError("Connect to a WiFi network first, then set its IP address")
+        if not uuid:  # cable unplugged: change the saved wired profile, or make one
+            uuid = next((f[1] for f in self._rows("-f", "NAME,UUID,TYPE", "connection", "show")
+                         if len(f) >= 3 and f[2] == NM_TYPES["ethernet"]), None)
+            if not uuid:
+                self._run("connection", "add", "type", "ethernet", "ifname", dev["device"], "con-name", "BurPi Ethernet")
+                uuid = self._run("-t", "-g", "connection.uuid", "connection", "show", "BurPi Ethernet").strip()
+            active = False
+        else:
+            active = True
+        if cfg["method"] == "manual":
+            self._run("connection", "modify", uuid, "ipv4.method", "manual", "ipv4.addresses", cfg["address"],
+                      "ipv4.gateway", cfg["gateway"], "ipv4.dns", ",".join(cfg["dns"]))
+        else:
+            self._run("connection", "modify", uuid, "ipv4.method", "auto", "ipv4.addresses", "",
+                      "ipv4.gateway", "", "ipv4.dns", "")
+        if active:
+            self._run("--wait", "20", "connection", "up", uuid, timeout=30)
+
     def apply_priority(self, priority: str) -> None:
         """Give the preferred kind of link the lower route metric on every saved connection."""
         active = {d["connection"]: d["device"] for d in self.devices() if d["state"] == "connected"}
@@ -232,15 +357,30 @@ class SimBackend:
         self.wifi_ssid: str | None = None
         self.priority = "ethernet"
         self.passwords = {"Brewhouse": "hoppy-days"}
+        self.ipv4 = {"ethernet": {"method": "auto"}, "wifi": {"method": "auto"}}
+        self.dhcp = {"ethernet": "192.168.1.50", "wifi": "192.168.1.51"}
+
+    def _addr(self, kind: str) -> dict:
+        cfg = self.ipv4[kind]
+        if cfg["method"] == "manual":
+            ip, _, prefix = cfg["address"].partition("/")
+            out = {"ip": ip, "prefix": int(prefix)}
+            if cfg["gateway"]:
+                out["gateway"] = cfg["gateway"]
+            if cfg["dns"]:
+                out["dns"] = list(cfg["dns"])
+        else:
+            out = {"ip": self.dhcp[kind], "prefix": 24, "gateway": "192.168.1.1", "dns": ["192.168.1.1"]}
+        return {**out, "ipv4": dict(cfg)}
 
     def status(self) -> dict:
         wifi = {"present": True, "connected": self.wifi_ssid is not None, "device": "wlan0"}
         if self.wifi_ssid:
             signal = next((s for n, s, _ in self.NETWORKS if n == self.wifi_ssid), 70)
-            wifi.update(ssid=self.wifi_ssid, signal=signal, ip="192.168.1.51")
+            wifi.update(ssid=self.wifi_ssid, signal=signal, **self._addr("wifi"))
         eth = {"present": True, "connected": self.ethernet, "device": "eth0"}
         if self.ethernet:
-            eth["ip"] = "192.168.1.50"
+            eth.update(self._addr("ethernet"))
         up = [k for k, s in (("ethernet", eth), ("wifi", wifi)) if s["connected"]]
         primary = self.priority if self.priority in up else (up[0] if up else None)
         return {"ethernet": eth, "wifi": wifi, "primary": primary}
@@ -264,6 +404,11 @@ class SimBackend:
 
     def apply_priority(self, priority: str) -> None:
         self.priority = priority
+
+    def set_ipv4(self, kind: str, cfg: dict) -> None:
+        if kind == "wifi" and not self.wifi_ssid:
+            raise NetworkError("Connect to a WiFi network first, then set its IP address")
+        self.ipv4[kind] = dict(cfg)
 
 
 def choose_backend(simulate: bool):
@@ -393,6 +538,16 @@ class NetworkService:
             raise NetworkError("No WiFi adapter found")
         with self._cmd_lock:
             self.backend.disconnect(dev)
+        self.refresh()
+        return self.status()
+
+    def set_ipv4(self, link: str, data: dict) -> dict:
+        self._need()
+        if link not in PRIORITIES:
+            raise NetworkError(f"Link must be one of {', '.join(PRIORITIES)}")
+        cfg = validate_ipv4(data)
+        with self._cmd_lock:
+            self.backend.set_ipv4(link, cfg)
         self.refresh()
         return self.status()
 

@@ -241,6 +241,9 @@ class Handler(BaseHTTPRequestHandler):
                                                bool(data.get("hidden"))))
         if route == ("POST", "disconnect"):
             return self._send_json(net.disconnect_wifi())
+        if route == ("POST", "ip"):
+            data = self._json_body()
+            return self._send_json(net.set_ipv4(str(data.get("link", "")), data))
         if route == ("POST", "priority"):
             return self._send_json(net.set_priority(str(self._json_body().get("priority", ""))))
         self._error(404, "Unknown endpoint")
