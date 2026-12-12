@@ -93,6 +93,7 @@ export default {
   update_running: "Aktualizuji na {tag} …", update_done: "BurPi {tag} běží.",
   update_failed: "Aktualizace na {tag} selhala.", update_rolled_back: "{tag} nenaběhla. BurPi se vrátil k předchozí verzi.",
   ev_update_requested: "Aktualizace na {tag} spuštěna",
+  rollback_button: "Vrátit se na {version}", rollback_confirm_title: "Vrátit se na {version}?", rollback_confirm_text: "BurPi se restartuje s předchozí verzí, která je stále v zařízení. Nic se nestahuje. Obrazovka zmizí asi na minutu. Pokud se stará verze nespustí, BurPi zůstane u současné.", rollback_running: "Návrat na {tag} …", rollback_done: "BurPi {tag} opět běží.", rollback_failed: "Návrat na {tag} se nezdařil.", ev_rollback_requested: "Návrat na {version}",
   about: "O BurPi", version: "Verze",
   fault_title: "Topná tělesa zamčena z bezpečnostních důvodů", acknowledge: "Potvrdit",
   fault_sensor_fault: "Žádná platná teplota ze senzoru. Zkontrolujte kabel a připojení.",

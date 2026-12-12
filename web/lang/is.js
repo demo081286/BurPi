@@ -93,6 +93,7 @@ export default {
   update_running: "Uppfærir í {tag} …", update_done: "BurPi {tag} er í gangi.",
   update_failed: "Uppfærsla í {tag} mistókst.", update_rolled_back: "{tag} fór ekki í gang. BurPi sneri aftur í fyrri útgáfu.",
   ev_update_requested: "Uppfærsla í {tag} hafin",
+  rollback_button: "Fara aftur í {version}", rollback_confirm_title: "Fara aftur í {version}?", rollback_confirm_text: "BurPi endurræsist með fyrri útgáfunni, sem er enn á tækinu. Engu er hlaðið niður. Skjárinn hverfur í um eina mínútu. Ef gamla útgáfan ræsist ekki heldur BurPi núverandi útgáfu.", rollback_running: "Fer aftur í {tag} …", rollback_done: "BurPi {tag} keyrir aftur.", rollback_failed: "Tókst ekki að fara aftur í {tag}.", ev_rollback_requested: "Fer aftur í {version}",
   about: "Um BurPi", version: "Útgáfa",
   fault_title: "Hitaelement læst af öryggisástæðum", acknowledge: "Staðfesta",
   fault_sensor_fault: "Enginn gildur hiti frá skynjaranum. Athugaðu snúruna og tenginguna.",

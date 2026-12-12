@@ -93,6 +93,7 @@ export default {
   update_running: "Aktualisiere auf {tag} …", update_done: "BurPi {tag} läuft.",
   update_failed: "Update auf {tag} fehlgeschlagen.", update_rolled_back: "{tag} ist nicht gestartet. BurPi ist zur vorherigen Version zurückgekehrt.",
   ev_update_requested: "Update auf {tag} gestartet",
+  rollback_button: "Zurück zu {version}", rollback_confirm_title: "Zurück zu {version}?", rollback_confirm_text: "BurPi startet mit der vorherigen Version neu, die noch auf dem Gerät liegt. Es wird nichts heruntergeladen. Der Bildschirm ist etwa eine Minute weg. Startet die alte Version nicht, bleibt BurPi bei der jetzigen.", rollback_running: "Zurück zu {tag} …", rollback_done: "BurPi {tag} läuft wieder.", rollback_failed: "Zurück zu {tag} hat nicht geklappt.", ev_rollback_requested: "Zurück zu {version}",
   about: "Über BurPi", version: "Version",
   fault_title: "Heizelemente aus Sicherheitsgründen gesperrt", acknowledge: "Bestätigen",
   fault_sensor_fault: "Keine gültige Temperatur vom Sensor. Prüfe Kabel und Anschluss.",

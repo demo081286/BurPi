@@ -93,6 +93,7 @@ export default {
   update_running: "Actualizando a {tag} …", update_done: "BurPi {tag} está en marcha.",
   update_failed: "La actualización a {tag} falló.", update_rolled_back: "{tag} no arrancó. BurPi volvió a la versión anterior.",
   ev_update_requested: "Actualización a {tag} iniciada",
+  rollback_button: "Volver a {version}", rollback_confirm_title: "¿Volver a {version}?", rollback_confirm_text: "BurPi se reinicia con la versión anterior, que sigue en el equipo. No se descarga nada. La pantalla desaparece durante un minuto aproximadamente. Si la versión antigua no arranca, BurPi se queda con la actual.", rollback_running: "Volviendo a {tag} …", rollback_done: "BurPi {tag} vuelve a funcionar.", rollback_failed: "No se pudo volver a {tag}.", ev_rollback_requested: "Volviendo a {version}",
   about: "Acerca de BurPi", version: "Versión",
   fault_title: "Resistencias bloqueadas por seguridad", acknowledge: "Confirmar",
   fault_sensor_fault: "No hay temperatura válida del sensor. Revisa el cable y la conexión.",

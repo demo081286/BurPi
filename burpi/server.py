@@ -186,6 +186,9 @@ class Handler(BaseHTTPRequestHandler):
             if p[1] == "install":
                 b.request_update(str(data.get("tag", "")))
                 return self._send_json({"requested": True})
+            if p[1] == "rollback":
+                b.request_rollback(str(data.get("version", "")))
+                return self._send_json({"requested": True})
             return self._error(404, "Unknown endpoint")
 
         if method == "POST":
