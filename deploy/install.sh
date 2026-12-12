@@ -74,6 +74,15 @@ else
   KIOSK_NOTE="starts on the display after a reboot (log: journalctl -t burpi-kiosk)"
 fi
 
+echo "==> Boot splash (BurPi logo while the Pi starts)"
+if [ "${BURPI_SPLASH:-1}" = "0" ]; then
+  SPLASH_NOTE="skipped (BURPI_SPLASH=0)"
+elif ./deploy/install-splash.sh; then
+  SPLASH_NOTE="BurPi logo from the next reboot"
+else
+  SPLASH_NOTE="could not be installed; BurPi works without it (retry: sudo ./deploy/install-splash.sh)"
+fi
+
 echo "==> Service"
 systemctl daemon-reload
 systemctl enable burpi-update.path
@@ -104,4 +113,5 @@ BurPi is installed.
   Logs:    journalctl -u burpi -f
   Updates: Settings > Software in the UI (log: journalctl -u burpi-update)
   Kiosk:   $KIOSK_NOTE
+  Splash:  $SPLASH_NOTE
 EOT

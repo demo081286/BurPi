@@ -49,6 +49,20 @@ If you added `/opt/burpi/kiosk.sh` to `~/.config/labwc/autostart` or `~/.config/
 by hand on an older version, you can remove that line. It does no harm either: the script only
 starts one browser.
 
+### Boot splash
+
+`install.sh` also installs a Plymouth theme, so the Pi shows the BurPi logo on a dark screen
+while it boots instead of scrolling text. It adds `quiet splash plymouth.ignore-serial-consoles
+logo.nologo` to `cmdline.txt` (the original is saved as `cmdline.txt.burpi-bak`) and rebuilds the
+initramfs if the Pi boots with one. To install without it, run `sudo BURPI_SPLASH=0
+./deploy/install.sh`; to add it later, run `sudo ./deploy/install-splash.sh`.
+
+The theme lives in `deploy/plymouth/burpi/`. `logo.png` there is rendered from `logo.svg`, and
+`docs/img/` has the logo for light and dark backgrounds.
+
+To go back to the stock splash: `sudo plymouth-set-default-theme -R pix` (or restore
+`cmdline.txt.burpi-bak` to show the boot text again).
+
 ### Welcome screen
 
 The first time BurPi starts after `deploy/install.sh` (a new install or a reinstall), the touch
