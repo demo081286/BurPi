@@ -132,6 +132,37 @@ class Updater:
             out["available"] = cur is None or parse_version(latest["tag_name"]) > cur
         return out
 
+    def notes_since(self, seen: str | None, current: str = __version__) -> dict:
+        """Release notes for what's new in ``current`` since ``seen`` (the version the brewer saw
+        last), newest first. A stable version only lists stable releases; a beta lists them all."""
+        cur = parse_version(current)
+        low = parse_version(seen) if seen else None
+        out = {"current": current, "releases": [], "error": None}
+        if cur is None:
+            return out
+        try:
+            releases = self.releases()
+        except Exception as exc:
+            log.warning("Could not fetch release notes: %s", exc)
+            out["error"] = "Could not reach GitHub"
+            return out
+        picked = []
+        for r in releases:
+            key = parse_version(r["tag_name"])
+            if r["draft"] or key is None or key > cur:
+                continue
+            if low is None and key != cur:  # first time: only the version that runs now
+                continue
+            if low is not None and key <= low:
+                continue
+            if cur[3] == (1,) and key[3] != (1,) and key != cur:
+                continue
+            picked.append((key, r))
+        picked.sort(key=lambda kr: kr[0], reverse=True)
+        out["releases"] = [{k: r[k] for k in ("tag_name", "name", "prerelease", "published_at", "body")}
+                           for _, r in picked]
+        return out
+
     # --- installing -------------------------------------------------------
     def request_install(self, tag: str) -> None:
         """Ask the root updater to install ``tag``. The caller checks that nothing is heating."""

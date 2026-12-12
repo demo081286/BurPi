@@ -41,6 +41,8 @@ cp -r burpi web recipes config deploy "$RELEASE/"
 ln -sfn "$RELEASE" /opt/burpi/current.new && mv -T /opt/burpi/current.new /opt/burpi/current
 cp deploy/kiosk.sh /opt/burpi/kiosk.sh && chmod +x /opt/burpi/kiosk.sh
 [ -f /etc/burpi/config.toml ] || cp "$PROFILE" /etc/burpi/config.toml
+# Show the welcome screen (language, then WiFi) on the next start, also after a reinstall.
+mkdir -p /var/lib/burpi && touch /var/lib/burpi/first-run
 cp deploy/burpi.service deploy/burpi-update.service deploy/burpi-update.path /etc/systemd/system/
 # Settings > Network (WiFi setup, Ethernet/WiFi priority) goes through NetworkManager.
 if [ -d /etc/polkit-1/rules.d ]; then
