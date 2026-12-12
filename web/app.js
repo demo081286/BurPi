@@ -480,9 +480,11 @@ function renderRecipes() {
       el("button", { class: "btn btn-ghost", onclick: () => openEditor(r.id) }, t("edit")),
       el("button", { class: "btn btn-primary", onclick: () => startBrew(r) }, t("start"))))));
   const quick = $("#quick-recipes");
-  quick.replaceChildren(...recipes.slice(0, 3).map((r) => el("div", { class: "quick" },
+  // The whole tile starts the brew (easier to hit on a tablet); the Start button does the same.
+  quick.replaceChildren(...recipes.slice(0, 3).map((r) => el("div", { class: "quick", role: "button", tabindex: "0",
+    onclick: () => startBrew(r), onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); startBrew(r); } } },
     el("div", { class: "q-text" }, el("div", { class: "q-name" }, r.name), el("div", { class: "q-meta" }, stepCountLabel(r).join(" · "))),
-    el("button", { class: "btn btn-primary", onclick: () => startBrew(r) }, t("start")))));
+    el("button", { class: "btn btn-primary", onclick: (e) => { e.stopPropagation(); startBrew(r); } }, t("start")))));
 }
 async function startBrew(r) {
   if (!(await confirmDialog(`${t("start_brew_title")}`, `${r.name}. ${t("start_brew_text")}`, t("start")))) return;
