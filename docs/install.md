@@ -21,6 +21,11 @@ sudo systemctl restart burpi        # after editing /etc/burpi/config.toml
 sudo systemctl stop burpi           # everything off
 ```
 
+**Nothing wired up yet?** Open Settings › Brewer, choose your machine and **Simulator**, and press
+Apply. BurPi then runs without touching the GPIO pins, so there are no sensor faults to clear while
+you try it out. Switch to **Hardware** when the box is connected. The same card has
+**Add custom brewer** for machines without a built-in profile.
+
 **First run with hardware:** start without water in the kettle *and with the elements
 disconnected*, open the Manual screen and check that each pump tile switches the right pump and
 that the temperature looks right. Then reconnect the elements, fill with water and run the

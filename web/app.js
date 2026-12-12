@@ -255,7 +255,12 @@ function render(snap) {
   // faults
   const fault = snap.faults[0];
   $("#fault").hidden = !fault;
-  if (fault) $("#fault-msg").textContent = snap.faults.map((f) => t(`fault_${f.code}`, f.params)).join(" ");
+  if (fault) {
+    const msg = snap.faults.map((f) => t(`fault_${f.code}`, f.params));
+    // A fresh install has no sensor wired up yet: point to the brewer and simulator choice.
+    if (!snap.simulate && snap.faults.some((f) => f.code === "sensor_fault")) msg.push(t("fault_no_hardware"));
+    $("#fault-msg").textContent = msg.join(" ");
+  }
 
   // events
   const maxId = snap.events.length ? snap.events[snap.events.length - 1].id : 0;
@@ -763,6 +768,147 @@ function renderBfDone(sess) {
     } }, t("bf_send")));
 }
 
+// ---------------------------------------------------------------- brewers (machine profiles)
+let brewers = null;      // from /api/brewers
+let brewerPick = null;   // { brewer, simulate } chosen in the picker, applied with the button
+async function loadBrewers() {
+  try { brewers = await api("brewers"); } catch { brewers = null; }
+  brewerPick = brewers ? { brewer: brewers.active, simulate: brewers.simulate } : null;
+  renderBrewers();
+}
+const brewerLabel = (b) => (b.kind === "custom" ? `${b.name} · ${t("brewer_custom")}` : b.kind === "site" ? `${b.name} · config.toml` : b.name);
+const brewerSummary = (b) => (b.error ? b.error : [b.volume_l ? `${num(b.volume_l, 0)} L` : null, `${num(b.watts, 0)} W`,
+  `${b.heaters}× ${t("heater").toLowerCase()}`, `${b.pumps}× ${t("pump").toLowerCase()}`, b.sensors.join(", ")].filter(Boolean).join(" · "));
+function renderBrewers() {
+  const host = $("#brewer-picker");
+  if (!brewers) { host.replaceChildren(); return; }
+  const cur = brewers.brewers.find((b) => b.id === brewerPick.brewer) || brewers.brewers[0];
+  const sel = el("select", {}, ...brewers.brewers.map((b) => el("option", { value: b.id, selected: b.id === cur.id }, brewerLabel(b))));
+  sel.addEventListener("change", () => { brewerPick.brewer = sel.value; renderBrewers(); });
+  const seg = el("div", { class: "segmented" }, ...[[false, "brewer_hardware"], [true, "simulator"]].map(([v, key]) =>
+    el("button", { class: brewerPick.simulate === v ? "on" : "", disabled: brewers.simulate_forced && !v,
+      onclick: () => { brewerPick.simulate = v; renderBrewers(); } }, t(key))));
+  const changed = cur.id !== brewers.active || brewerPick.simulate !== brewers.simulate;
+  const parts = [
+    brewers.error ? el("p", { class: "notice" }, brewers.error) : null,
+    field(t("brewer_choose"), sel),
+    el("p", { class: "muted small" }, brewerSummary(cur)),
+    seg,
+    el("p", { class: "muted small" }, t(brewerPick.simulate ? "brewer_sim_help" : "brewer_hw_help")),
+    changed ? el("button", { class: "btn btn-primary", disabled: !!cur.error, onclick: applyBrewer }, t("brewer_apply")) : null,
+    el("div", { class: "row gap wrap" },
+      el("button", { class: "btn btn-secondary", onclick: () => openBrewerEditor(newBrewer(), null) }, `+ ${t("brewer_add")}`),
+      cur.error ? null : el("button", { class: "btn btn-ghost", onclick: () => copyBrewer(cur) }, t("brewer_copy")),
+      cur.editable ? el("button", { class: "btn btn-ghost", onclick: () => editBrewer(cur) }, t("edit")) : null,
+      cur.kind === "custom" && cur.id !== brewers.active ? el("button", { class: "btn btn-ghost btn-danger-text", onclick: () => deleteBrewer(cur) }, t("delete")) : null),
+  ];
+  host.replaceChildren(el("div", { class: "ctrl" }, ...parts));
+}
+async function applyBrewer() {
+  const b = brewers.brewers.find((x) => x.id === brewerPick.brewer);
+  const text = brewerPick.simulate ? t("brewer_apply_sim") : t("brewer_apply_hw");
+  if (!(await confirmDialog(t("brewer_apply_title", { name: b.name }), text, t("brewer_apply")))) return;
+  await api("brewers/activate", brewerPick);
+  toast(t("brewer_switched", { name: b.name }));
+  setTimeout(() => location.reload(), 600);
+}
+async function copyBrewer(b) {
+  const spec = await api(`brewers/${encodeURIComponent(b.id)}`);
+  openBrewerEditor({ ...spec, name: t("brewer_copy_name", { name: spec.name }) }, null);
+}
+async function editBrewer(b) { openBrewerEditor(await api(`brewers/${encodeURIComponent(b.id)}`), b.id); }
+async function deleteBrewer(b) {
+  if (!(await confirmDialog(t("brewer_delete_title"), b.name, t("delete")))) return;
+  brewers = await api(`brewers/${encodeURIComponent(b.id)}`, undefined, "DELETE");
+  brewerPick = { brewer: brewers.active, simulate: brewerPick.simulate };
+  toast(t("deleted"));
+  renderBrewers();
+}
+
+const newBrewer = () => ({
+  name: "", volume_l: 30, sensor: { driver: "ds18b20", address: "", offset_c: 0 },
+  heaters: [{ name: t("heater"), pin: 17, watts: 2000 }], pumps: [{ name: t("pump"), pin: 22 }], active_high: true,
+  max_temp_c: 105, boil_detect_c: 98.5, pid: { kp: 25, ki: 0.04, kd: 0, ramp_band: 3 }, pump_cycle: { on_s: 0, off_s: 0 },
+});
+let bdraft = null, bdraftId = null;
+function openBrewerEditor(spec, id) {
+  bdraft = JSON.parse(JSON.stringify(spec));
+  bdraftId = id;
+  renderBrewerEditor();
+  $("#brewer-ed").hidden = false;
+}
+function renderBrewerEditor() {
+  const d = bdraft, ed = $("#brewer-ed");
+  const opt = (v, label, cur) => el("option", { value: v, selected: String(cur) === String(v) }, label);
+  const drv = el("select", {}, opt("ds18b20", "DS18B20 (1-wire)", d.sensor.driver), opt("max31865", "PT100 / PT1000 (MAX31865)", d.sensor.driver));
+  drv.addEventListener("change", () => {
+    const offset_c = d.sensor.offset_c || 0;
+    d.sensor = drv.value === "ds18b20" ? { driver: "ds18b20", address: "", offset_c }
+      : { driver: "max31865", rtd_nominal: 1000, ref_resistor: 4300, wires: 2, spi_device: 0, offset_c };
+    renderBrewerEditor();
+  });
+  const sensorGrid = el("div", { class: "estep-grid" }, field(t("step_type"), drv, "wide"));
+  if (d.sensor.driver === "ds18b20") {
+    sensorGrid.append(field(t("brewer_ds_address"), bind(d.sensor, "address", { placeholder: "28-0123456789ab" }), "wide"));
+  } else {
+    const rtd = el("select", {}, opt(1000, "PT1000", d.sensor.rtd_nominal), opt(100, "PT100", d.sensor.rtd_nominal));
+    rtd.addEventListener("change", () => { d.sensor.rtd_nominal = +rtd.value; d.sensor.ref_resistor = +rtd.value === 100 ? 430 : 4300; renderBrewerEditor(); });
+    const wires = el("select", {}, ...[2, 3, 4].map((w) => opt(w, t("brewer_wires", { n: w }), d.sensor.wires)));
+    wires.addEventListener("change", () => { d.sensor.wires = +wires.value; });
+    sensorGrid.append(field(t("brewer_rtd"), rtd), field(t("brewer_wiring"), wires),
+      field(t("brewer_ref"), bind(d.sensor, "ref_resistor", { inputmode: "numeric" }, numCast)));
+  }
+  sensorGrid.append(field(t("brewer_offset"), bind(d.sensor, "offset_c", { inputmode: "decimal" }, numCast)));
+
+  const outRows = (list, heater) => list.map((o, i) => el("div", { class: "hop-row" },
+    field(t("name"), bind(o, "name")),
+    field(t("brewer_pin"), bind(o, "pin", { inputmode: "numeric" }, numCast)),
+    heater ? field(t("watt"), bind(o, "watts", { inputmode: "numeric" }, numCast)) : el("span"),
+    el("button", { class: "btn btn-ghost btn-icon btn-danger-text", disabled: heater && list.length === 1, onclick: () => { list.splice(i, 1); renderBrewerEditor(); } }, "✕")));
+  const activeLow = el("input", { type: "checkbox", checked: !d.active_high });
+  activeLow.addEventListener("change", () => { d.active_high = !activeLow.checked; });
+
+  ed.replaceChildren(
+    el("div", { class: "editor-head" },
+      el("button", { class: "btn btn-ghost", onclick: () => { ed.hidden = true; } }, t("cancel")),
+      el("h2", {}, bdraftId ? t("brewer_edit") : t("brewer_add")),
+      el("button", { class: "btn btn-primary", onclick: saveBrewer }, t("save"))),
+    el("div", { class: "editor-body" },
+      el("div", { class: "card" }, el("div", { class: "estep-grid" },
+        field(t("name"), bind(d, "name", { placeholder: t("brewer_name_hint") }), "wide"),
+        field(t("brewer_volume"), bind(d, "volume_l", { inputmode: "decimal" }, numCast)))),
+      el("div", { class: "card" }, el("div", { class: "eyebrow" }, t("brewer_sensor")), sensorGrid),
+      el("div", { class: "card" }, el("div", { class: "eyebrow" }, t("brewer_heaters")),
+        el("p", { class: "muted small" }, t("brewer_pin_help")),
+        ...outRows(d.heaters, true),
+        d.heaters.length < 4 ? el("button", { class: "btn btn-ghost btn-sm", onclick: () => { d.heaters.push({ name: `${t("heater")} ${d.heaters.length + 1}`, pin: "", watts: 2000 }); renderBrewerEditor(); } }, `+ ${t("brewer_add_heater")}`) : null),
+      el("div", { class: "card" }, el("div", { class: "eyebrow" }, t("pumps")),
+        ...outRows(d.pumps, false),
+        d.pumps.length < 4 ? el("button", { class: "btn btn-ghost btn-sm", onclick: () => { d.pumps.push({ name: `${t("pump")} ${d.pumps.length + 1}`, pin: "" }); renderBrewerEditor(); } }, `+ ${t("brewer_add_pump")}`) : null,
+        el("label", { class: "check" }, activeLow, t("brewer_active_low")),
+        el("p", { class: "muted small" }, t("brewer_pump_help")),
+        el("div", { class: "estep-grid" },
+          field(t("brewer_pump_on"), bind(d.pump_cycle, "on_s", { inputmode: "numeric" }, numCast)),
+          field(t("brewer_pump_off"), bind(d.pump_cycle, "off_s", { inputmode: "numeric" }, numCast)))),
+      el("div", { class: "card" }, el("div", { class: "eyebrow" }, t("brewer_limits")),
+        el("div", { class: "estep-grid" },
+          field(t("brewer_max_temp"), bind(d, "max_temp_c", { inputmode: "decimal" }, numCast)),
+          field(t("brewer_boil_detect"), bind(d, "boil_detect_c", { inputmode: "decimal" }, numCast))),
+        el("div", { class: "eyebrow" }, t("pid_title")),
+        el("div", { class: "estep-grid" }, ...["kp", "ki", "kd"].map((n) => field(n[0].toUpperCase() + n.slice(1), bind(d.pid, n, { inputmode: "decimal" }, numCast))),
+          field(t("brewer_ramp"), bind(d.pid, "ramp_band", { inputmode: "decimal" }, numCast))))));
+}
+async function saveBrewer() {
+  const wasActive = bdraftId && brewers && bdraftId === brewers.active;
+  const res = await api(bdraftId ? `brewers/${encodeURIComponent(bdraftId)}` : "brewers", bdraft);
+  $("#brewer-ed").hidden = true;
+  toast(t("saved"));
+  if (wasActive) { setTimeout(() => location.reload(), 600); return; }
+  brewers = res;
+  brewerPick = { brewer: res.id, simulate: brewerPick ? brewerPick.simulate : res.simulate };
+  renderBrewers();
+}
+
 // ---------------------------------------------------------------- settings
 let settingsKey = "";
 function renderSettings(snap) {
@@ -774,7 +920,7 @@ function renderSettings(snap) {
     const k = snap.kettles[0];
     const kv = $("#machine-info");
     kv.replaceChildren(el("dl", { class: "kv" },
-      el("dt", {}, t("machine")), el("dd", {}, snap.name),
+      el("dt", {}, t("machine")), el("dd", {}, `${snap.name}${snap.simulate ? ` · ${t("simulator")}` : ""}`),
       ...snap.kettles.flatMap((kt) => [el("dt", {}, kt.name), el("dd", {}, `${num(kt.total_watts, 0)} W · ${kt.heaters.length}× ${t("heater")} · ${kt.pumps.length}× ${t("pumps").toLowerCase()}`)]),
       el("dt", {}, t("sensors")), el("dd", {}, snap.sensors.map((s) => `${s.name} (${s.driver})`).join(", ")),
       el("dt", {}, t("outputs")), el("dd", {}, [...k.heaters.map((h) => h.name), ...snap.switches.map((s) => s.name)].join(", "))));
@@ -815,6 +961,7 @@ $$("#lang-seg button").forEach((b) => b.addEventListener("click", () => {
   timelineKey = "";
   renderUpdate();
   renderBfSettings();
+  renderBrewers();
   api("settings", { language: lang });
 }));
 
@@ -882,7 +1029,7 @@ function go(v) {
   $$(".tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.view === v));
   if (v === "recipes") loadRecipes();
   if (v === "settings" && !upd && !updBusy) loadUpdate();
-  if (v === "settings") loadBf();
+  if (v === "settings") { loadBf(); loadBrewers(); }
   if (S) drawChart(S.speed);
 }
 $$(".tabbar button").forEach((b) => b.addEventListener("click", () => go(b.dataset.view)));

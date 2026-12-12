@@ -104,6 +104,13 @@ Everything about your hardware lives in one TOML file in `config/`:
 A profile lists `sensors`, `actors` (heaters, pumps, other switches) and `kettles` that tie them
 together, plus PID values and safety limits. Copy the closest one and edit it.
 
+You can also switch profiles without touching a file: **Settings › Brewer** lists the profile from
+`/etc/burpi/config.toml`, every built-in profile and your own brewers, with a Hardware/Simulator
+switch. **Add custom brewer** makes a single-kettle profile (sensor, elements and pumps with their
+GPIO pins, limits and PID values) that is saved in the data folder (`/var/lib/burpi/brewers/`).
+You can only switch while no brew is running and the kettle is off. `[security]`, `[update]`, host
+and port always come from `/etc/burpi/config.toml`.
+
 ## Adding hardware support
 
 A driver is a small class in `burpi/hal/`:
