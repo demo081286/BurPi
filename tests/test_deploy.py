@@ -54,3 +54,14 @@ def test_install_runs_the_splash_installer_without_failing_the_install():
     # A splash problem must never stop BurPi itself from being installed.
     assert "elif ./deploy/install-splash.sh; then" in install
     assert 'BURPI_SPLASH:-1' in install
+
+
+def test_avahi_service_announces_burpi_for_the_android_app():
+    xml = (ROOT / "deploy" / "burpi.avahi-service").read_text()
+    assert "<type>_burpi._tcp</type>" in xml  # what android/ discovers (BurPiFinder.SERVICE_TYPE)
+    assert "<port>@PORT@</port>" in xml
+    finder = (ROOT / "android" / "app" / "src" / "main" / "java" / "io" / "github" / "demo081286" / "burpi"
+              / "BurPiFinder.kt").read_text()
+    assert '"_burpi._tcp"' in finder
+    install = (ROOT / "deploy" / "install.sh").read_text()
+    assert "/etc/avahi/services/burpi.service" in install

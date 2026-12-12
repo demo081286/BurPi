@@ -1,0 +1,13 @@
+<?xml version="1.0" standalone='no'?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<!-- Announces BurPi on the local network (mDNS / DNS-SD), so the Android app finds it without
+     typing an IP address. install.sh and the updater copy this to /etc/avahi/services/burpi.service
+     with @PORT@ replaced by [burpi] port from the profile. -->
+<service-group>
+  <name replace-wildcards="yes">BurPi on %h</name>
+  <service>
+    <type>_burpi._tcp</type>
+    <port>@PORT@</port>
+    <txt-record>path=/</txt-record>
+  </service>
+</service-group>

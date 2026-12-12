@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same palette as web/app.css -->
+    <color name="bg">#FF0E1014</color>
+    <color name="surface">#FF161920</color>
+    <color name="surface2">#FF1E222B</color>
+    <color name="text">#FFF3EFE8</color>
+    <color name="muted">#FF98A0AD</color>
+    <color name="amber">#FFF5A524</color>
+    <color name="danger">#FFFF4D4F</color>
+</resources>

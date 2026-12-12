@@ -70,6 +70,30 @@ jobs:
           fi
       - if: env.SKIP != '1'
         run: pip install pytest && python -m pytest -q
+      - uses: actions/setup-java@v4
+        if: env.SKIP != '1'
+        with:
+          distribution: temurin
+          java-version: "17"
+      # The Android app (android/) is attached to every release as BurPi-vX.Y.Z.apk.
+      # Signing key: repository secrets, see docs/android.md.
+      - name: Build the Android app
+        if: env.SKIP != '1'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          BURPI_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          BURPI_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          BURPI_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/burpi.jks"
+            export BURPI_KEYSTORE="$RUNNER_TEMP/burpi.jks"
+          else
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret, so the APK is signed with a throwaway debug key and can't be installed over a previous one. See docs/android.md."
+          fi
+          (cd android && ./gradlew --no-daemon testReleaseUnitTest assembleRelease)
+          cp android/app/build/outputs/apk/release/app-release.apk "BurPi-$TAG.apk"
+          rm -f "$RUNNER_TEMP/burpi.jks"
       - name: Publish
         if: env.SKIP != '1'
         env:
@@ -77,4 +101,4 @@ jobs:
         run: |
           flags="--generate-notes"
           case "$TAG" in *-*) flags="$flags --prerelease";; esac
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BurPi $TAG" $flags
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BurPi $TAG" $flags "BurPi-$TAG.apk"

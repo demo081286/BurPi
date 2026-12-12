@@ -27,3 +27,28 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install pytest
       - run: python -m pytest -q
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      # Plain git checkout, as above (SHA-256 commit ids).
+      - name: Check out
+        env:
+          REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "$REF"
+          git checkout -q FETCH_HEAD
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Test and build the Android app
+        working-directory: android
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      # Install this on a phone to try a pull request (Actions run > Artifacts).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: burpi-android-debug
+          path: android/app/build/outputs/apk/debug/*.apk
