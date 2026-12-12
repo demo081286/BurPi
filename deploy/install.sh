@@ -15,18 +15,22 @@ echo "==> Packages"
 apt-get update -qq
 apt-get install -y -qq python3 python3-gpiozero python3-spidev python3-lgpio curl
 
-echo "==> Enable SPI (MAX31865) and 1-wire (DS18B20)"
+echo "==> Enable SPI (MAX31865), 1-wire (DS18B20) and I2C (ADS1115 for NTC probes)"
 raspi-config nonint do_spi 0 || true
 raspi-config nonint do_onewire 0 || true
-# Enabling SPI or 1-wire only takes effect after a reboot. Starting BurPi before that fails,
+raspi-config nonint do_i2c 0 || true
+# Enabling SPI, 1-wire or I2C only takes effect after a reboot. Starting BurPi before that fails,
 # because the sensor it is configured for can't be opened yet.
 NEED_REBOOT=""
 CFG="$PROFILE"; [ -f /etc/burpi/config.toml ] && CFG=/etc/burpi/config.toml   # the one BurPi will use
 if grep -q '"max31865"' "$CFG" && ! ls /dev/spidev* >/dev/null 2>&1; then NEED_REBOOT="SPI"; fi
 if grep -q '"ds18b20"' "$CFG" && [ ! -d /sys/bus/w1/devices ]; then NEED_REBOOT="${NEED_REBOOT:+$NEED_REBOOT and }1-wire"; fi
+if grep -q '"ntc"' "$CFG" && ! ls /dev/i2c-* >/dev/null 2>&1; then NEED_REBOOT="${NEED_REBOOT:+$NEED_REBOOT and }I2C"; fi
 
 echo "==> Files"
 id burpi >/dev/null 2>&1 || useradd --system --no-create-home --groups gpio,spi burpi
+# I2C (NTC probes through an ADS1115). Also for installs made before NTC support.
+if getent group i2c >/dev/null; then usermod -a -G i2c burpi; fi
 mkdir -p /opt/burpi/releases /etc/burpi
 # Older installs copied the code straight into /opt/burpi.
 rm -rf /opt/burpi/burpi /opt/burpi/web /opt/burpi/recipes /opt/burpi/config

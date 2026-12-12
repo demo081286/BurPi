@@ -38,6 +38,9 @@ or from any phone, tablet or PC on your home network.
 | Generic all-in-one, main + boost element + pump | [`generic-all-in-one.toml`](config/generic-all-in-one.toml) | Many budget brewers split the power over two elements |
 | Speidel Braumeister PLUS 50 L | [`braumeister-plus-50.toml`](config/braumeister-plus-50.toml) | 2 elements, 2 pumps, PT1000 |
 
+The [sensor guide](docs/sensors.md#sensors-in-common-brewers) lists the temperature sensors used in
+Braumeister, Brewtools, BrewZilla, Klarstein and other brewers, and how BurPi reads each kind.
+
 Have a different machine? Copy the closest profile, or open an issue with photos of the stock
 controller's wiring and the rating plate, and we'll add it.
 
@@ -66,7 +69,7 @@ CraftBeerPi showed that people want this. BurPi aims to make it feel like a fini
 | ✅ | Live UI over Server-Sent Events, Norwegian and English |
 | ✅ | Session recovery after restart, CSV logs of every brew |
 | ✅ | API limited to the local network, one-tap updates from GitHub Releases with automatic rollback |
-| ✅ | Drivers: MAX31865 (PT100/PT1000), DS18B20, GPIO relays/SSRs, simulator |
+| ✅ | Drivers: MAX31865 (PT100/PT1000), DS18B20, NTC thermistors (ADS1115), GPIO relays/SSRs, simulator |
 | 🔜 | PID autotune, fermentation control, multi-vessel (HERMS/RIMS), notifications to phone |
 
 ## Try it in 30 seconds (no hardware)

@@ -28,6 +28,16 @@ def _max31865(cfg):
                     offset_c=cfg.get("offset_c", 0.0))
 
 
+def _ntc(cfg):
+    from .sensors import ADS1115NTC
+    return ADS1115NTC(cfg["id"], cfg.get("name", cfg["id"]),
+                      i2c_bus=cfg.get("i2c_bus", 1), i2c_address=cfg.get("i2c_address", 0x48),
+                      channel=cfg.get("channel", 0), r25=cfg.get("r25", 10000.0),
+                      beta=cfg.get("beta", 3950.0), series_resistor=cfg.get("series_resistor", 10000.0),
+                      supply_v=cfg.get("supply_v", 3.3), steinhart=cfg.get("steinhart"),
+                      offset_c=cfg.get("offset_c", 0.0))
+
+
 def _gpio_actor(cfg):
     from .gpio import GPIOHeater, GPIOSwitch
     if cfg.get("kind") == "heater":
@@ -38,7 +48,7 @@ def _gpio_actor(cfg):
                       pin=cfg["pin"], active_high=cfg.get("active_high", True))
 
 
-SENSOR_DRIVERS = {"ds18b20": _ds18b20, "max31865": _max31865}
+SENSOR_DRIVERS = {"ds18b20": _ds18b20, "max31865": _max31865, "ntc": _ntc}
 ACTOR_DRIVERS = {"gpio": _gpio_actor}
 
 
