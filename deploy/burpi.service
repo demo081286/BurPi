@@ -10,6 +10,10 @@ SupplementaryGroups=gpio spi
 WorkingDirectory=/opt/burpi/current
 StateDirectory=burpi
 Environment=PYTHONUNBUFFERED=1
+# lgpio (gpiozero's pin library) creates its notification pipes in the working directory,
+# and /opt/burpi/current is read-only for the burpi user. Without this, every GPIO pin fails
+# with "can not open gpiochip" and BurPi exits at startup.
+Environment=LG_WD=/var/lib/burpi
 ExecStart=/usr/bin/python3 -m burpi --config /etc/burpi/config.toml --data-dir /var/lib/burpi
 # If BurPi dies in any way, force every GPIO output off before anything else happens.
 ExecStopPost=/usr/bin/python3 -m burpi.safeoff --config /etc/burpi/config.toml
