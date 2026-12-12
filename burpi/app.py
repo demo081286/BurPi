@@ -31,6 +31,9 @@ log = logging.getLogger(__name__)
 
 REPO_RECIPES = Path(__file__).resolve().parent.parent / "recipes"
 
+# UI languages. Keep in sync with LANGUAGES in web/i18n.js (tests check this).
+LANGUAGES = ("cs", "da", "de", "en", "es", "fi", "fr", "is", "nb", "pl", "pt", "sk", "sv")
+
 
 class CommandError(Exception):
     """A user command that can't be carried out; the message is shown in the UI."""
@@ -70,6 +73,8 @@ class Brewery:
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.settings = Settings(self.data_dir / "settings.json")
         self.language = self.settings.get("language", bcfg.get("language", "en"))
+        if self.language not in LANGUAGES:
+            self.language = "en"
         self.temp_unit = self.settings.get("temp_unit", "C")  # display only; BurPi works in °C
 
         self.lock = threading.RLock()
@@ -463,8 +468,8 @@ class Brewery:
     def update_settings(self, data: dict) -> None:
         with self.lock:
             if "language" in data:
-                if data["language"] not in ("nb", "en"):
-                    raise CommandError("Language must be 'nb' or 'en'")
+                if data["language"] not in LANGUAGES:
+                    raise CommandError(f"Unsupported language: {data['language']!r}")
                 self.language = data["language"]
                 self.settings.set("language", self.language)
             if "temp_unit" in data:

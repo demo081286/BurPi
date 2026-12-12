@@ -240,3 +240,19 @@ def test_temperature_unit_setting(tmp_path):
             b.update_settings({"temp_unit": "K"})
     finally:
         b.close()
+
+
+def test_language_setting(tmp_path):
+    from burpi.app import LANGUAGES, Brewery
+    from burpi.config import load_config
+
+    b = Brewery(load_config(SITE), simulate=True, data_dir=tmp_path)
+    try:
+        for code in ("de", "pt", "is", "nb"):
+            b.update_settings({"language": code})
+            assert b.snapshot()["language"] == code
+        assert len(LANGUAGES) == 13
+        with pytest.raises(CommandError):
+            b.update_settings({"language": "xx"})
+    finally:
+        b.close()

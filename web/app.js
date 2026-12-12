@@ -1,4 +1,4 @@
-import { STRINGS } from "./i18n.js";
+import { STRINGS, LANGUAGES } from "./i18n.js";
 
 // ---------------------------------------------------------------- helpers
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -15,13 +15,15 @@ const el = (tag, attrs = {}, ...children) => {
 };
 
 let lang = localStorage.getItem("burpi.lang") || "en";
+if (!STRINGS[lang]) lang = "en";
+const locale = () => (LANGUAGES.find((l) => l.code === lang) || LANGUAGES.find((l) => l.code === "en")).locale;
 const t = (key, params = {}) => {
   let s = (STRINGS[lang] && STRINGS[lang][key]) ?? STRINGS.en[key] ?? key;
   for (const [k, v] of Object.entries(params)) s = s.replaceAll(`{${k}}`, v ?? "");
   return s;
 };
 const num = (v, dec = 1) =>
-  v == null || Number.isNaN(v) ? "–" : new Intl.NumberFormat(lang === "nb" ? "nb-NO" : "en-GB", { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(v);
+  v == null || Number.isNaN(v) ? "–" : new Intl.NumberFormat(locale(), { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(v);
 // BurPi works in °C; the brewer can choose to see °F (Settings). Only the display converts.
 let unit = localStorage.getItem("burpi.unit") || "C";
 const toU = (c) => (c == null ? c : unit === "F" ? c * 9 / 5 + 32 : c);
@@ -47,8 +49,8 @@ const clockTime = (s) => {
 const duration = (s) => {
   s = Math.max(0, Math.round(s));
   const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
-  if (h) return lang === "nb" ? `${h} t ${m} min` : `${h} h ${m} min`;
-  if (s < 60) return lang === "nb" ? "under 1 min" : "under 1 min";
+  if (h) return t("dur_hm", { h, m });
+  if (s < 60) return t("dur_lt_min");
   return `${m} min`;
 };
 
@@ -250,7 +252,7 @@ function render(snap) {
   const first = !S;
   S = snap;
   if (snap.temp_unit && snap.temp_unit !== unit) { unit = snap.temp_unit; localStorage.setItem("burpi.unit", unit); settingsKey = ""; timelineKey = ""; }
-  if (snap.language && snap.language !== lang) { lang = snap.language; localStorage.setItem("burpi.lang", lang); applyStrings(); renderRecipes(); }
+  if (snap.language && snap.language !== lang && STRINGS[snap.language]) { lang = snap.language; localStorage.setItem("burpi.lang", lang); applyStrings(); renderRecipes(); }
   const k = kettleOf(snap);
   const sess = snap.session;
 
@@ -609,7 +611,7 @@ async function loadBf() {
   renderBfSettings();
 }
 const fmtSg = (v) => (v == null ? "–" : Number(v).toFixed(3));
-const bfDate = (ms) => (ms ? new Date(ms).toLocaleDateString(lang === "nb" ? "nb-NO" : "en-GB") : "");
+const bfDate = (ms) => (ms ? new Date(ms).toLocaleDateString(locale()) : "");
 
 function renderBfSettings() {
   const host = $("#bf-settings");
@@ -647,7 +649,7 @@ function renderBfSettings() {
     parts.push(toggle("stream_enabled", t("bf_stream_on")));
     if (bf.simulate) parts.push(el("p", { class: "muted small" }, t("bf_sim_note")));
     if (bf.stream_error) parts.push(el("p", { class: "small bf-short" }, bf.stream_error));
-    else if (bf.stream_last) parts.push(el("p", { class: "muted small" }, t("bf_stream_last", { time: new Date(bf.stream_last * 1000).toLocaleTimeString(lang === "nb" ? "nb-NO" : "en-GB", { hour: "2-digit", minute: "2-digit" }) })));
+    else if (bf.stream_last) parts.push(el("p", { class: "muted small" }, t("bf_stream_last", { time: new Date(bf.stream_last * 1000).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) })));
   }
   host.replaceChildren(el("div", { class: "ctrl" }, ...parts));
 }
@@ -739,7 +741,7 @@ async function openRecipeInfo(id) {
       parts.push(el("table", { class: "bf-table" }, ...check.items.map((i) => el("tr", {},
         el("td", {}, i.name), el("td", { class: "num" }, `${num(i.need, i.unit === "g" ? 0 : 2)} ${i.unit}`),
         el("td", { class: `num ${i.enough ? "bf-ok" : "bf-short"}` }, i.have == null ? t("bf_not_in_stock") : `${i.enough ? "✓" : "✕"} ${num(i.have, i.unit === "g" ? 0 : 2)}`)))));
-      if (check.deducted) parts.push(el("p", { class: "muted small" }, t("bf_deducted_at", { date: new Date(check.deducted * 1000).toLocaleString(lang === "nb" ? "nb-NO" : "en-GB") })));
+      if (check.deducted) parts.push(el("p", { class: "muted small" }, t("bf_deducted_at", { date: new Date(check.deducted * 1000).toLocaleString(locale()) })));
       else parts.push(el("button", { class: "btn btn-secondary", onclick: async () => {
         if (!(await confirmDialog(t("bf_deduct_title"), t("bf_deduct_text"), t("bf_deduct")))) return;
         const res = await api(`brewfather/deduct/${encodeURIComponent(id)}`, {});
@@ -977,7 +979,7 @@ async function saveBrewer() {
 // ---------------------------------------------------------------- settings
 let settingsKey = "";
 function renderSettings(snap) {
-  $$("#lang-seg button").forEach((b) => b.classList.toggle("on", b.dataset.lang === lang));
+  $("#lang-select").value = lang;
   $$("#unit-seg button").forEach((b) => b.classList.toggle("on", b.dataset.unit === unit));
   $("#version").textContent = snap.version;
   const key = `${lang}:${unit}:${snap.kettles.map((k) => `${k.pid.kp},${k.pid.ki},${k.pid.kd}`).join()}:${!!snap.sim}`;
@@ -1047,8 +1049,10 @@ function renderAutotune(kt) {
   const r = at && at.result;
   $(".at-last", box).textContent = r ? t("at_last", { kp: num(r.kp, 1), ki: num(r.ki, 3), kd: num(r.kd, 1), ku: num(r.ku, 0), tu: duration(r.tu_s) }) : "";
 }
-$$("#lang-seg button").forEach((b) => b.addEventListener("click", () => {
-  lang = b.dataset.lang;
+$("#lang-select").append(...LANGUAGES.map((l) => el("option", { value: l.code }, l.name)));
+$("#lang-select").value = lang;
+$("#lang-select").addEventListener("change", (e) => {
+  lang = e.target.value;
   localStorage.setItem("burpi.lang", lang);
   applyStrings();
   timelineKey = "";
@@ -1057,7 +1061,7 @@ $$("#lang-seg button").forEach((b) => b.addEventListener("click", () => {
   renderBrewers();
   if (S) renderNetwork(S.network);
   api("settings", { language: lang });
-}));
+});
 
 $$("#unit-seg button").forEach((b) => b.addEventListener("click", () => {
   unit = b.dataset.unit;
@@ -1338,7 +1342,7 @@ $("#fault-ack").addEventListener("click", async () => {
   if (r.still_active?.length) toast(t("fault_still_active"), true);
 });
 setInterval(() => {
-  $("#clock").textContent = new Date().toLocaleTimeString(lang === "nb" ? "nb-NO" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+  $("#clock").textContent = new Date().toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
 }, 1000);
 window.addEventListener("resize", () => S && drawChart(S.speed));
 
