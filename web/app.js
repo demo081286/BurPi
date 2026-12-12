@@ -880,16 +880,28 @@ function openBrewerEditor(spec, id) {
 function renderBrewerEditor() {
   const d = bdraft, ed = $("#brewer-ed");
   const opt = (v, label, cur) => el("option", { value: v, selected: String(cur) === String(v) }, label);
-  const drv = el("select", {}, opt("ds18b20", "DS18B20 (1-wire)", d.sensor.driver), opt("max31865", "PT100 / PT1000 (MAX31865)", d.sensor.driver));
+  const drv = el("select", {}, opt("ds18b20", "DS18B20 (1-wire)", d.sensor.driver), opt("max31865", "PT100 / PT1000 (MAX31865)", d.sensor.driver),
+    opt("ntc", t("brewer_ntc"), d.sensor.driver));
   drv.addEventListener("change", () => {
     const offset_c = d.sensor.offset_c || 0;
     d.sensor = drv.value === "ds18b20" ? { driver: "ds18b20", address: "", offset_c }
+      : drv.value === "ntc" ? { driver: "ntc", r25: 10000, beta: 3950, series_resistor: 10000, channel: 0, i2c_address: 0x48, offset_c }
       : { driver: "max31865", rtd_nominal: 1000, ref_resistor: 4300, wires: 2, spi_device: 0, offset_c };
     renderBrewerEditor();
   });
   const sensorGrid = el("div", { class: "estep-grid" }, field(t("step_type"), drv, "wide"));
   if (d.sensor.driver === "ds18b20") {
     sensorGrid.append(field(t("brewer_ds_address"), bind(d.sensor, "address", { placeholder: "28-0123456789ab" }), "wide"));
+  } else if (d.sensor.driver === "ntc") {
+    const ch = el("select", {}, ...[0, 1, 2, 3].map((c) => opt(c, `A${c}`, d.sensor.channel)));
+    ch.addEventListener("change", () => { d.sensor.channel = +ch.value; });
+    const addr = el("select", {}, ...[0x48, 0x49, 0x4a, 0x4b].map((a) => opt(a, `0x${a.toString(16)}`, d.sensor.i2c_address)));
+    addr.addEventListener("change", () => { d.sensor.i2c_address = +addr.value; });
+    sensorGrid.append(field(t("brewer_ntc_r25"), bind(d.sensor, "r25", { inputmode: "numeric" }, numCast)),
+      field(t("brewer_ntc_beta"), bind(d.sensor, "beta", { inputmode: "numeric" }, numCast)),
+      field(t("brewer_ntc_series"), bind(d.sensor, "series_resistor", { inputmode: "numeric" }, numCast)),
+      field(t("brewer_ntc_channel"), ch), field(t("brewer_ntc_address"), addr),
+      el("p", { class: "muted small wide" }, t("brewer_ntc_help")));
   } else {
     const rtd = el("select", {}, opt(1000, "PT1000", d.sensor.rtd_nominal), opt(100, "PT100", d.sensor.rtd_nominal));
     rtd.addEventListener("change", () => { d.sensor.rtd_nominal = +rtd.value; d.sensor.ref_resistor = +rtd.value === 100 ? 430 : 4300; renderBrewerEditor(); });

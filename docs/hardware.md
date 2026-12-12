@@ -21,9 +21,10 @@ here as people build and report back; until then the right-hand column says what
 | Solid-state relay (SSR) | 1 per element | Zero-cross, 3–32 V DC input, 24–380 V AC output, rated at least 2× the element current (25 A for ≤ 2.5 kW, 40 A above). Buy from a known brand or distributor: unbranded SSRs are often fake and under-rated | – |
 | Heat sink for each SSR | 1 per SSR | Sized for the SSR, with thermal paste | – |
 | Pump switch | 1 | 230 V pump: small SSR or active-high relay module. 12 V pump: logic-level MOSFET module | – |
-| Temperature probe | 1 | Stainless waterproof DS18B20 (simplest), or PT100/PT1000 with a MAX31865 board | – |
+| Temperature probe | 1 | Stainless waterproof DS18B20 (simplest), PT100/PT1000 with a MAX31865 board, or keep the brewer's NTC probe with an ADS1115 board. See [sensors.md](sensors.md) | – |
 | Thermowell | 1 | Stainless, fits the probe and a free fitting in the kettle (often 1/2" BSP) | – |
 | 4.7 kΩ resistor | 1 | Pull-up for the DS18B20 data line | – |
+| ADS1115 board + 1 % resistor | 1 | Only for an NTC probe: 16-bit I2C ADC, plus a series resistor of the thermistor's value | – |
 | Enclosure | 1 | DIN-rail box with room for the SSRs and heat sinks, cable glands for every cable | – |
 | RCD (residual current device), 30 mA | 1 | In the house installation or in the box | – |
 | Fuse or MCB | 1 | Sized for the brewer's total current | – |
@@ -77,11 +78,15 @@ the cable resistance; compare with a trusted thermometer in water and set `offse
 ## Other machines
 
 Anything with a temperature sensor, heating elements and optional pumps can be driven by BurPi.
+[sensors.md](sensors.md) lists the sensors used in common brewers (Braumeister, Brewtools,
+BrewZilla, Klarstein and others) and how to connect each kind.
 For budget all-in-one brewers, follow the [retrofit guide](retrofit.md) and start from
 `config/generic-all-in-one.toml` or `config/generic-biab.toml`:
 
 - **DS18B20 probes** are cheap and easy (1-wire on GPIO4 with a 4.7 kΩ pull-up). Find the address
   with `ls /sys/bus/w1/devices` and put it in `address`.
+- **NTC thermistors** (the stock probe of many budget brewers) are read through an ADS1115 board
+  on I2C (GPIO2/3). See [sensors.md](sensors.md#ntc-thermistor-wiring-ads1115).
 - **Several elements** in one kettle are listed together in `heaters = [...]`; they all get the same
   power.
 - **Other outputs** (a stirrer, a valve, a light) are actors with `kind = "switch"`. They show up as
