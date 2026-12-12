@@ -68,8 +68,14 @@ a backup.
 
 This uses NetworkManager (`nmcli`), the default on Raspberry Pi OS Bookworm. `install.sh` and the
 updater add a polkit rule (`/etc/polkit-1/rules.d/50-burpi-network.rules`) so the `burpi` service
-user may change the network. On a system without NetworkManager the Network card says so and
-nothing else changes.
+user may change the network. If you updated to 0.3.0-beta.6 from an older version through the
+Update button, the rule arrives with the next update; run `sudo ./deploy/install.sh` to add it
+right away. On a fresh Pi, WiFi stays switched off until a WLAN country is set: BurPi switches the
+radio on, and if that isn't enough it asks you to set the country in `sudo raspi-config`.
+
+The real network is used whenever NetworkManager is there, also when the brewer runs in simulator
+mode. The example networks only appear in the simulator on a machine without NetworkManager (set
+`BURPI_NETWORK=sim` to get them anyway, or `off` to hide the Network card's controls).
 
 ## 3. Updating
 
