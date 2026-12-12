@@ -181,6 +181,10 @@ class Handler(BaseHTTPRequestHandler):
             if p[0] == "kettles" and len(p) == 2:
                 b.kettle_command(p[1], mode=data.get("mode"), target=data.get("target"),
                                  power=data.get("power"), pumps=data.get("pumps"))
+            elif p[0] == "autotune" and len(p) == 2:
+                b.start_autotune(p[1], data.get("target"), data.get("power"))
+            elif p[0] == "autotune" and len(p) == 3 and p[2] == "cancel":
+                b.cancel_autotune(p[1])
             elif p[0] == "switches" and len(p) == 2:
                 b.set_switch(p[1], bool(data.get("on")))
             elif p[0] == "stop":

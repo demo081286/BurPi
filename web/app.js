@@ -159,7 +159,7 @@ function makeGauge(host) {
     val.style.opacity = k.temp == null ? 0 : 1;
     pow.setAttribute("stroke-dasharray", `${circ(R2) * ARC / 360 * (k.output / 100)} 999`);
     pow.style.opacity = k.output > 0.5 ? 1 : 0;
-    if (k.mode === "auto" && k.target != null) {
+    if ((k.mode === "auto" || k.mode === "autotune") && k.target != null) {
       const a = (135 + ARC * frac(k.target)) * Math.PI / 180;
       tgt.setAttribute("cx", 100 + R * Math.cos(a));
       tgt.setAttribute("cy", 100 + R * Math.sin(a));
@@ -167,7 +167,7 @@ function makeGauge(host) {
     $(".g-temp", center).classList.toggle("wide", toU(k.temp ?? 0) >= 99.95);
     $(".g-temp", center).innerHTML = k.temp == null ? "––" : `${num(toU(k.temp), 1)}<small>${uSym()}</small>`;
     $(".g-target", center).textContent =
-      k.mode === "auto" && k.target != null ? `${t("target")} ${deg(k.target)}` : k.mode === "power" ? `${t("power")} ${num(k.manual_power, 0)} %` : "";
+      (k.mode === "auto" || k.mode === "autotune") && k.target != null ? `${t("target")} ${deg(k.target)}` : k.mode === "power" ? `${t("power")} ${num(k.manual_power, 0)} %` : "";
     const chipEl = $(".g-chip", center);
     chipEl.className = `g-chip ${chip.cls || ""}`;
     $(".g-chip-text", center).textContent = chip.text;
@@ -238,6 +238,7 @@ function kettleOf(snap) { return snap.kettles.find((k) => k.id === (snap.session
 
 function chipFor(k, sess) {
   if (k.locked) return { cls: "locked", text: t("locked") };
+  if (k.mode === "autotune") return { cls: k.output > 0 ? "heating" : "holding", text: `${t("autotuning")} ${deg(k.target)}` };
   if (sess && sess.state === "paused") return { cls: "", text: t("paused") };
   if (k.output > 0 && k.temp != null && k.temp >= k.boil_detect_c) return { cls: "heating", text: t("phase_boiling") };
   if (k.output > 0 && (k.mode === "power" || (k.target != null && k.temp != null && k.temp < k.target - 0.3))) return { cls: "heating", text: t("heating") };
@@ -258,7 +259,7 @@ function render(snap) {
   const restarted = lastP && snap.process_s < lastP[0] - 60;
   if (!lastP || snap.process_s - lastP[0] >= 5 || restarted) {
     if (restarted) history.length = 0;
-    history.push([snap.process_s, k.temp, k.mode === "auto" ? k.target : null, k.output]);
+    history.push([snap.process_s, k.temp, k.mode === "auto" || k.mode === "autotune" ? k.target : null, k.output]);
     if (history.length > 5000) history.splice(0, history.length - 5000);
   }
 
@@ -298,12 +299,15 @@ function onEvent(e) {
   const p = { ...e };
   if (e.target != null) p.target = deg(e.target);
   if (e.limit != null) p.limit = deg(e.limit, 0);
+  if (e.type === "autotune_done") { p.kp = num(e.kp, 1); p.ki = num(e.ki, 3); }
+  if (e.type === "autotune_failed") p.reason = STRINGS.en[`at_reason_${e.reason}`] ? t(`at_reason_${e.reason}`) : e.reason;
   switch (e.type) {
     case "hop_addition": showAlert(t("hop_now"), `${e.name}`, e.amount); break;
     case "action_required": showAlert(t("action_needed"), e.name, e.message); break;
     case "boil_started": chime(2); toast(t("ev_boil_started")); break;
     case "session_done": showAlert("🍺", t("session_done_title"), t("session_done_text")); break;
     case "fault": chime(4); break;
+    case "autotune_done": chime(2); toast(t("ev_autotune_done", p)); break;
     case "step_started": break;
     default: { const key = `ev_${e.type}`; if (STRINGS.en[key]) toast(t(key, p)); }
   }
@@ -990,7 +994,8 @@ function renderSettings(snap) {
       return el("div", { class: "ctrl" },
         snap.kettles.length > 1 ? el("strong", {}, kt.name) : null,
         el("div", { class: "form-row" }, ...["kp", "ki", "kd"].map((n) => field(n[0].toUpperCase() + n.slice(1), bind(g, n, { inputmode: "decimal" }, numCast)))),
-        el("button", { class: "btn btn-secondary", onclick: async () => { await api("settings", { pid: { [kt.id]: g } }); toast(t("saved")); } }, t("save")));
+        el("button", { class: "btn btn-secondary", onclick: async () => { await api("settings", { pid: { [kt.id]: g } }); toast(t("saved")); } }, t("save")),
+        autotuneForm(kt));
     }));
     $("#sim-card").hidden = !snap.sim;
     if (snap.sim) {
@@ -1004,6 +1009,7 @@ function renderSettings(snap) {
           el("button", { class: "btn btn-secondary", style: "align-self:flex-end", onclick: () => api(`sim/${sk.id}`, { water_c: w.water_c }) }, t("confirm")))));
     }
   }
+  for (const kt of snap.kettles) renderAutotune(kt);
   if (snap.sim) {
     const s = snap.sim[snap.kettles[0].id];
     for (const [id, on] of [["#sim-disc", s.disconnected], ["#sim-dry", s.dry]]) {
@@ -1013,6 +1019,31 @@ function renderSettings(snap) {
       $(".t-state", b).textContent = on ? t("on") : t("off");
     }
   }
+}
+function autotuneForm(kt) {
+  const w = { target: kt.autotune?.target ?? 65 };
+  return el("div", { class: "ctrl autotune", "data-kettle": kt.id },
+    el("div", { class: "eyebrow" }, t("at_title")),
+    el("p", { class: "muted small" }, t("at_help")),
+    el("div", { class: "row gap at-idle" }, field(t("at_target", { u: uSym() }), bindTemp(w, "target")),
+      el("button", { class: "btn btn-secondary", style: "align-self:flex-end", onclick: () => api(`autotune/${kt.id}`, { target: w.target }) }, t("at_start"))),
+    el("div", { class: "ctrl at-run" },
+      el("p", { class: "at-status" }),
+      el("button", { class: "btn btn-secondary", onclick: () => api(`autotune/${kt.id}/cancel`, {}) }, t("at_cancel"))),
+    el("p", { class: "muted small at-last" }));
+}
+function renderAutotune(kt) {
+  const box = $(`.autotune[data-kettle="${CSS.escape(kt.id)}"]`);
+  if (!box) return;
+  const at = kt.autotune, running = kt.mode === "autotune" && at;
+  $(".at-idle", box).hidden = !!running;
+  $(".at-run", box).hidden = !running;
+  if (running) {
+    $(".at-status", box).textContent = at.state === "heating" ? t("at_heating", { t: deg(at.target) })
+      : t("at_tuning", { t: deg(at.target), n: at.cycles + 1, min: at.min_cycles, time: duration(at.elapsed_s), low: num(at.out_low, 0), high: num(at.out_high, 0) });
+  }
+  const r = at && at.result;
+  $(".at-last", box).textContent = r ? t("at_last", { kp: num(r.kp, 1), ki: num(r.ki, 3), kd: num(r.kd, 1), ku: num(r.ku, 0), tu: duration(r.tu_s) }) : "";
 }
 $$("#lang-seg button").forEach((b) => b.addEventListener("click", () => {
   lang = b.dataset.lang;

@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from ..hal.base import Heater, Sensor, Switch
+from .autotune import RelayAutotune
 from .pid import PID
 
-MODES = ("off", "auto", "power")
+MODES = ("off", "auto", "power", "autotune")
 WATER_J_PER_L_K = 4186.0   # heat capacity of a litre of water/wort
 HEAT_EFFICIENCY = 0.85     # share of the element power that ends up in the wort before it's measured
 RATE_WINDOW_S = 60.0       # measure the heating rate over this much full-power time
@@ -41,6 +42,7 @@ class Kettle:
         self.temp: float | None = None
         self.output = 0.0
         self.locked = False  # set by the safety layer
+        self.autotune: RelayAutotune | None = None  # the running or last finished autotune
         self._cycle_t = 0.0
         self._pump_rest = False
         self._applied_pump_state: bool | None = None
@@ -50,17 +52,30 @@ class Kettle:
         self._rate_from: float | None = None
 
     # --- commands -------------------------------------------------------
+    def _end_autotune(self) -> None:
+        if self.mode == "autotune" and self.autotune:
+            self.autotune.fail("cancelled")
+
+    def start_autotune(self, target: float, power: float = 100.0) -> None:
+        self.autotune = RelayAutotune(float(target), out_max=float(power))
+        self.pid.reset()
+        self.mode = "autotune"
+        self.target = float(target)
+
     def set_auto(self, target: float) -> None:
+        self._end_autotune()
         if self.mode != "auto":
             self.pid.reset()
         self.mode = "auto"
         self.target = float(target)
 
     def set_power(self, pct: float) -> None:
+        self._end_autotune()
         self.mode = "power"
         self.manual_power = max(0.0, min(100.0, float(pct)))
 
     def set_off(self) -> None:
+        self._end_autotune()
         self.mode = "off"
         self.pid.reset()
 
@@ -93,6 +108,10 @@ class Kettle:
                 out = self.pid.update(self.target, self.temp, dt)
             elif self.mode == "power":
                 out = self.manual_power
+            elif self.mode == "autotune" and self.autotune:
+                out = self.autotune.update(self.temp, dt)
+        elif self.mode == "autotune" and self.autotune:
+            self.autotune.fail("fault" if self.locked else "sensor")
         self.output = out
         for h in self.heaters:
             h.set_power(out)
@@ -199,4 +218,5 @@ class Kettle:
                         for h in self.heaters],
             "pumps": [{"id": p.id, "name": p.name, "on": p.is_on} for p in self.pumps],
             "pid": {"kp": self.pid.kp, "ki": self.pid.ki, "kd": self.pid.kd},
+            "autotune": self.autotune.snapshot() if self.autotune else None,
         }
