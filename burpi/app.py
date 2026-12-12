@@ -282,7 +282,8 @@ class Brewery:
                          for s in self.hw.switches.values()],
             "sensors": [{"id": s.id, "name": s.name, "driver": type(s).__name__}
                         for s in self.hw.sensors.values()],
-            "session": self.session.snapshot() if self.session else None,
+            "session": (self.session.snapshot(self.kettles.get(self.session.kettle_id))
+                        if self.session else None),
             "faults": self.safety.snapshot(),
             "events": list(self.events)[-20:],
             "sim": ({kid: {"dry": sk.dry, "disconnected": sk.sensor_disconnected,

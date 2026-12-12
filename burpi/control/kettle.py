@@ -6,6 +6,9 @@ from ..hal.base import Heater, Sensor, Switch
 from .pid import PID
 
 MODES = ("off", "auto", "power")
+WATER_J_PER_L_K = 4186.0   # heat capacity of a litre of water/wort
+HEAT_EFFICIENCY = 0.85     # share of the element power that ends up in the wort before it's measured
+RATE_WINDOW_S = 60.0       # measure the heating rate over this much full-power time
 
 
 class Kettle:
@@ -42,6 +45,9 @@ class Kettle:
         self._pump_rest = False
         self._applied_pump_state: bool | None = None
         self.pumps_hot = False  # pumps held off by pump_max_c
+        self.measured_rate: float | None = None  # °C/s at full power, learned while heating
+        self._rate_t = 0.0
+        self._rate_from: float | None = None
 
     # --- commands -------------------------------------------------------
     def set_auto(self, target: float) -> None:
@@ -90,7 +96,38 @@ class Kettle:
         self.output = out
         for h in self.heaters:
             h.set_power(out)
+        self._learn_heat_rate(dt)
         self._control_pumps(dt)
+
+    # --- heating time estimate ---------------------------------------------
+    def _learn_heat_rate(self, dt: float) -> None:
+        """Measure how fast this kettle heats at (nearly) full power, for time estimates."""
+        if self.output < 95 or self.temp is None or self.temp > self.boil_detect_c - 2:
+            self._rate_from = None
+            return
+        if self._rate_from is None:
+            self._rate_from, self._rate_t = self.temp, 0.0
+            return
+        self._rate_t += dt
+        if self._rate_t >= RATE_WINDOW_S:
+            rate = (self.temp - self._rate_from) / self._rate_t
+            if rate > 0:
+                self.measured_rate = rate if self.measured_rate is None else 0.7 * self.measured_rate + 0.3 * rate
+            self._rate_from, self._rate_t = self.temp, 0.0
+
+    def heat_rate(self) -> float | None:
+        """°C per second at full power: measured if known, else from the element watts and volume."""
+        if self.measured_rate:
+            return self.measured_rate
+        if self.total_watts > 0 and self.volume_l > 0:
+            return self.total_watts * HEAT_EFFICIENCY / (self.volume_l * WATER_J_PER_L_K)
+        return None
+
+    def heat_time_s(self, from_c: float | None, to_c: float | None) -> float:
+        rate = self.heat_rate()
+        if from_c is None or to_c is None or not rate or to_c <= from_c:
+            return 0.0
+        return (to_c - from_c) / rate
 
     PUMP_HOT_HYSTERESIS_C = 2.0
 

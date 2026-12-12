@@ -169,10 +169,39 @@ class Session:
             return None
         return max(0.0, s["minutes"] * 60 - self.elapsed_s)
 
-    def remaining_total_s(self) -> float:
+    def remaining_total_s(self, kettle: Kettle | None = None) -> float:
+        """Timed minutes left, plus (with a kettle) the time it takes to heat up to each target."""
         total = self.remaining_step_s() or 0.0
         for s in self.steps[self.index + 1:]:
             total += s.get("minutes", 0) * 60
+        if kettle is not None:
+            total += self.remaining_heat_s(kettle)
+        return total
+
+    def remaining_heat_s(self, kettle: Kettle) -> float:
+        """Estimated heating time for the current step (if still heating) and all later ones."""
+        s = self.step
+        if not s or kettle.temp is None:
+            return 0.0
+        heating = self.phase == "heating" or (not self._entered and s["type"] in ("heat", "rest", "boil"))
+        level = kettle.temp
+        total = 0.0
+        for i, st in enumerate(self.steps[self.index:]):
+            if i == 0 and not heating:
+                # Holding, boiling, cooling or waiting: no heating left in this step.
+                if st["type"] == "boil":
+                    level = max(level, kettle.boil_detect_c)
+                elif st.get("target") is not None:
+                    level = st["target"] if st["type"] != "cool" else min(level, st["target"])
+                continue
+            if st["type"] == "boil":
+                total += kettle.heat_time_s(level, kettle.boil_detect_c)
+                level = max(level, kettle.boil_detect_c)
+            elif st["type"] == "cool":
+                level = min(level, st["target"])  # cooling time isn't estimated
+            elif st.get("target") is not None:
+                total += kettle.heat_time_s(level, st["target"])
+                level = max(level, st["target"])
         return total
 
     def next_hop(self) -> dict | None:
@@ -185,7 +214,7 @@ class Session:
                 return {**hop, "in_s": max(0.0, remaining - hop["minutes"] * 60)}
         return None
 
-    def snapshot(self) -> dict:
+    def snapshot(self, kettle: Kettle | None = None) -> dict:
         s = self.step
         return {
             "recipe": {"id": self.recipe.get("id"), "name": self.recipe["name"],
@@ -196,7 +225,7 @@ class Session:
             "phase": self.phase,
             "elapsed_s": round(self.elapsed_s, 1),
             "remaining_step_s": self.remaining_step_s(),
-            "remaining_total_s": round(self.remaining_total_s()),
+            "remaining_total_s": round(self.remaining_total_s(kettle)),
             "next_hop": self.next_hop(),
             "hops_done": self.hops_done,
             "started_at": self.started_at,
