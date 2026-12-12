@@ -22,3 +22,10 @@ def test_service_gives_lgpio_a_writable_directory():
     unit = (ROOT / "deploy" / "burpi.service").read_text()
     assert "StateDirectory=burpi" in unit
     assert "Environment=LG_WD=/var/lib/burpi" in unit
+
+
+def test_kiosk_autostart_entry_runs_the_installed_script():
+    entry = (ROOT / "deploy" / "burpi-kiosk.desktop").read_text()
+    assert "Exec=/opt/burpi/kiosk.sh" in entry
+    install = (ROOT / "deploy" / "install.sh").read_text()
+    assert "/etc/xdg/autostart/burpi-kiosk.desktop" in install

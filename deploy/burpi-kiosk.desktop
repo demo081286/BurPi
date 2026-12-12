@@ -1,0 +1,8 @@
+[Desktop Entry]
+# Starts the BurPi UI full screen when the desktop session starts (XDG autostart).
+# install.sh copies this to /etc/xdg/autostart/. Works with labwc, Wayfire and LXDE.
+Type=Application
+Name=BurPi kiosk
+Exec=/opt/burpi/kiosk.sh
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

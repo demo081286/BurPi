@@ -33,27 +33,21 @@ that the temperature looks right. Then reconnect the elements, fill with water a
 
 ## 2. Kiosk mode (full-screen touch UI)
 
-`/opt/burpi/kiosk.sh` waits for BurPi to answer and starts Chromium full screen. Add it to the
-desktop session's autostart.
+On Raspberry Pi OS **with desktop**, `install.sh` sets this up for you: it installs Chromium if it
+is missing, adds `/etc/xdg/autostart/burpi-kiosk.desktop`, and switches on desktop auto-login and
+off screen blanking (`raspi-config`). Reboot, and the Pi starts straight into BurPi.
 
-On recent Raspberry Pi OS (labwc desktop):
+`/opt/burpi/kiosk.sh` waits for BurPi to answer and then starts Chromium full screen. It logs to
+the journal: `journalctl -t burpi-kiosk`. To leave kiosk mode, plug in a keyboard and press
+`Alt+F4`.
 
-```bash
-mkdir -p ~/.config/labwc
-echo "/opt/burpi/kiosk.sh &" >> ~/.config/labwc/autostart
-```
+Raspberry Pi OS **Lite** has no desktop, so there is no kiosk; use BurPi from a phone or PC, or
+install the desktop image. To install without kiosk mode, run
+`sudo BURPI_KIOSK=0 ./deploy/install.sh`; that also removes the autostart entry again.
 
-On older Bookworm images with the Wayfire desktop, add this to `~/.config/wayfire.ini` instead:
-
-```ini
-[autostart]
-burpi = /opt/burpi/kiosk.sh
-```
-
-Also worth doing in `sudo raspi-config`: enable desktop auto-login and turn off screen blanking.
-Reboot, and the Pi starts straight into BurPi.
-
-To leave kiosk mode, plug in a keyboard and press `Alt+F4`.
+If you added `/opt/burpi/kiosk.sh` to `~/.config/labwc/autostart` or `~/.config/wayfire.ini`
+by hand on an older version, you can remove that line. It does no harm either: the script only
+starts one browser.
 
 ### Network and WiFi
 
