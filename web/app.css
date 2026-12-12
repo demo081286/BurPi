@@ -109,7 +109,8 @@ p { margin: 0; line-height: 1.45; }
 
 .idle { justify-content: center; }
 .quick-recipes { display: grid; gap: 10px; }
-.quick { display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 16px; background: var(--surface-2); border-radius: var(--radius-sm); }
+.quick { display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 16px; background: var(--surface-2); border-radius: var(--radius-sm); cursor: pointer; transition: background .15s; }
+.quick:active, .quick:hover { background: var(--surface-3); }
 .quick .q-text { flex: 1; min-width: 0; }
 .quick .q-name { font-weight: 700; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .quick .q-meta { font-size: 14px; color: var(--muted); }

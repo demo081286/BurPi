@@ -145,6 +145,10 @@ def validate_spec(spec: dict) -> dict:
     boil = _num(spec, "boil_detect_c", 98.5, 85, 100, "Boil detection")
     if boil >= max_temp:
         raise BrewerError("Boil detection must be below the max temperature")
+    pump_max = spec.get("pump_max_c")
+    pump_max = None if pump_max in (None, "", 0) else _num(spec, "pump_max_c", 0, 40, 100, "Pump stop temperature")
+    if pump_max is not None and not pumps:
+        pump_max = None
     pid = spec.get("pid") or {}
     cycle = spec.get("pump_cycle") or {}
     return {
@@ -156,6 +160,7 @@ def validate_spec(spec: dict) -> dict:
         "active_high": bool(spec.get("active_high", True)),
         "max_temp_c": max_temp,
         "boil_detect_c": boil,
+        "pump_max_c": pump_max,
         "pid": {"kp": _num(pid, "kp", 25, 0, 1000, "Kp"), "ki": _num(pid, "ki", 0.04, 0, 100, "Ki"),
                 "kd": _num(pid, "kd", 0, 0, 1000, "Kd"), "ramp_band": _num(pid, "ramp_band", 3, 0, 20, "Ramp band")},
         "pump_cycle": {"on_s": int(_num(cycle, "on_s", 0, 0, 7200, "Pump on time")),
@@ -180,6 +185,8 @@ def spec_to_profile(spec: dict) -> dict:
               "pumps": [a["id"] for a in actors if a["kind"] == "pump"],
               "volume_l": spec["volume_l"], "boil_detect_c": spec["boil_detect_c"],
               "max_temp_c": spec["max_temp_c"], "target_tolerance_c": 0.3, "pid": dict(spec["pid"])}
+    if spec.get("pump_max_c"):
+        kettle["pump_max_c"] = spec["pump_max_c"]
     if spec["pump_cycle"]["on_s"] and spec["pump_cycle"]["off_s"]:
         kettle["pump_cycle"] = dict(spec["pump_cycle"])
     return {"burpi": {"name": spec["name"]}, "sensors": [sensor], "actors": actors, "kettles": [kettle]}
@@ -206,6 +213,7 @@ def profile_to_spec(cfg: dict) -> dict | None:
         "active_high": all(a.get("active_high", True) for a in actors.values()),
         "max_temp_c": k.get("max_temp_c", 105),
         "boil_detect_c": k.get("boil_detect_c", 98.5),
+        "pump_max_c": k.get("pump_max_c"),
         "pid": {key: k.get("pid", {}).get(key, d) for key, d in (("kp", 25), ("ki", 0.04), ("kd", 0), ("ramp_band", 3))},
         "pump_cycle": {"on_s": k.get("pump_cycle", {}).get("on_s", 0), "off_s": k.get("pump_cycle", {}).get("off_s", 0)},
     }
