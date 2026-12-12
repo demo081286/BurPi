@@ -58,6 +58,7 @@ pumps = ["pump"]
 volume_l = 35
 boil_detect_c = 98.5
 max_temp_c = 105
+# pump_max_c = 90         # stop the pumps at and above this temperature
 
 [kettles.pid]
 kp = 30.0

@@ -189,3 +189,54 @@ def test_http_brewers(tmp_path):
         server.shutdown()
         server.server_close()
         rt.close()
+
+
+def test_pumps_stop_when_too_hot(tmp_path):
+    from burpi.app import Brewery
+    from burpi.config import load_config
+
+    b = Brewery(load_config(SITE), simulate=True, data_dir=tmp_path)
+    try:
+        k = b.main_kettle
+        assert k.pump_max_c == 82
+        b.kettle_command("main", pumps=True)
+        b.sim_command("main", water_c=60)
+        b.tick(1.0)
+        assert all(p.is_on for p in k.pumps)
+        b.sim_command("main", water_c=83)
+        b.tick(1.0)
+        assert k.pumps_hot and not any(p.is_on for p in k.pumps)
+        with pytest.raises(CommandError):
+            b.set_switch("pump_1", True)
+        b.sim_command("main", water_c=81)  # inside the hysteresis band: stays off
+        b.tick(1.0)
+        assert not any(p.is_on for p in k.pumps)
+        b.sim_command("main", water_c=79)
+        b.tick(1.0)
+        assert not k.pumps_hot and all(p.is_on for p in k.pumps)
+    finally:
+        b.close()
+
+
+def test_custom_brewer_pump_limit(tmp_path):
+    store = BrewerStore(SITE, tmp_path)
+    bid = store.save({**SPEC, "pump_max_c": 85})
+    assert store.load_profile(bid)["kettles"][0]["pump_max_c"] == 85
+    assert "pump_max_c" not in store.load_profile(store.save({**SPEC, "pump_max_c": ""}))["kettles"][0]
+    with pytest.raises(BrewerError):
+        validate_spec({**SPEC, "pump_max_c": 120})
+
+
+def test_temperature_unit_setting(tmp_path):
+    from burpi.app import Brewery
+    from burpi.config import load_config
+
+    b = Brewery(load_config(SITE), simulate=True, data_dir=tmp_path)
+    try:
+        assert b.snapshot()["temp_unit"] == "C"
+        b.update_settings({"temp_unit": "F"})
+        assert b.snapshot()["temp_unit"] == "F"
+        with pytest.raises(CommandError):
+            b.update_settings({"temp_unit": "K"})
+    finally:
+        b.close()
