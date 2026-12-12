@@ -135,4 +135,5 @@ export default {
   bf_measuredMashPh: "pH meskingar", bf_measuredPreBoilGravity: "Eðlisþyngd fyrir suðu", bf_measuredBoilSize: "Rúmmál fyrir suðu (L)",
   bf_measuredOg: "OG", bf_measuredKettleSize: "Rúmmál eftir suðu (L)", bf_measuredBatchSize: "Í gerjunarílát (L)",
   net_ip_settings: "IP-stillingar", net_dhcp: "DHCP", net_static: "Föst IP-tala", net_dhcp_help: "Beinirinn gefur BurPi vistfang sjálfkrafa. Það hentar flestum.", net_ip_address: "IP-tala", net_ip_subnet: "Undirnet (24 eða 255.255.255.0)", net_ip_gateway: "Gátt (beinir)", net_ip_dns: "DNS-þjónar (aðskildir með kommu)", net_ip_note: "Ef þú breytir vistfanginu þurfa símar og tölvur að opna BurPi á nýja vistfanginu.", net_ip_confirm_title: "Breyta IP-stillingum?", net_ip_confirm_static: "BurPi fær vistfangið {ip}. Tengingin endurræsist og sambandið getur rofnað augnablik.", net_ip_confirm_dhcp: "BurPi fær vistfang frá beininum. Tengingin endurræsist og vistfangið getur breyst.",
+  net_signal: "Merki", net_gateway: "Gátt", net_dns: "DNS", net_connect_network: "Tengjast neti", net_settings_btn: "Netstillingar",
 };

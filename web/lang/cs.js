@@ -135,4 +135,5 @@ export default {
   bf_measuredMashPh: "pH rmutu", bf_measuredPreBoilGravity: "Stupňovitost před chmelovarem", bf_measuredBoilSize: "Objem před chmelovarem (L)",
   bf_measuredOg: "Původní stupňovitost (OG)", bf_measuredKettleSize: "Objem po chmelovaru (L)", bf_measuredBatchSize: "Do kvasné nádoby (L)",
   net_ip_settings: "Nastavení IP", net_dhcp: "DHCP", net_static: "Statická IP", net_dhcp_help: "Router přidělí BurPi adresu automaticky. To vyhovuje většině sítí.", net_ip_address: "IP adresa", net_ip_subnet: "Podsíť (24 nebo 255.255.255.0)", net_ip_gateway: "Brána (router)", net_ip_dns: "Servery DNS (oddělené čárkou)", net_ip_note: "Pokud adresu změníte, telefony a počítače musí otevřít BurPi na nové adrese.", net_ip_confirm_title: "Změnit nastavení IP?", net_ip_confirm_static: "BurPi dostane adresu {ip}. Připojení se restartuje a na chvíli můžete ztratit spojení.", net_ip_confirm_dhcp: "BurPi dostane adresu od routeru. Připojení se restartuje a adresa se může změnit.",
+  net_signal: "Signál", net_gateway: "Brána", net_dns: "DNS", net_connect_network: "Připojit k síti", net_settings_btn: "Nastavení sítě",
 };

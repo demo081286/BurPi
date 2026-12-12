@@ -215,6 +215,10 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 36px;
 .wifi-go .field { flex: 1; }
 .wifi-go .btn { min-height: 50px; }
 .wifi-form .check { min-height: 40px; }
+.net-pop { position: fixed; inset: 0; z-index: 42; }
+.net-pop-card { position: absolute; top: 58px; right: 12px; width: min(380px, calc(100vw - 24px)); max-height: calc(100% - 70px); overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); animation: slidein .2s ease; }
+.net-pop-card .kv { font-size: 14px; padding-left: 38px; }
+.net-pop-card .kv dd { overflow-wrap: anywhere; }
 .ip-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
 .osk-ip { max-width: 360px; align-self: center; width: 100%; }
 .osk-ip button { max-width: none; }
@@ -291,7 +295,11 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 36px;
   .topbar { grid-template-columns: auto 1fr; }
   .top-right { justify-content: flex-end; }
   .form-row, .hop-row { grid-template-columns: 1fr 1fr; }
-  .ip-grid { grid-template-columns: 1fr; }
+  .net-pop { position: fixed; inset: 0; z-index: 42; }
+.net-pop-card { position: absolute; top: 58px; right: 12px; width: min(380px, calc(100vw - 24px)); max-height: calc(100% - 70px); overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); animation: slidein .2s ease; }
+.net-pop-card .kv { font-size: 14px; padding-left: 38px; }
+.net-pop-card .kv dd { overflow-wrap: anywhere; }
+.ip-grid { grid-template-columns: 1fr; }
 }
 
 .update-body .ctrl { display: grid; gap: 12px; margin-top: 12px; }

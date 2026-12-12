@@ -1114,6 +1114,7 @@ function renderNetwork(n) {
   }
   const key = `${lang}:${JSON.stringify(n)}`;
   if (key === netKey) return;
+  renderNetPop();
   netKey = key;
   const body = $("#net-body");
   if (!n.available) { body.replaceChildren(el("p", { class: "muted small" }, t("net_unavailable"))); return; }
@@ -1156,7 +1157,50 @@ async function disconnectWifi() {
   if (!(await confirmDialog(t("net_disconnect_title"), t("net_disconnect_text"), t("net_disconnect_wifi")))) return;
   setNetwork(await api("network/disconnect", {}));
 }
-$("#net").addEventListener("click", () => go("settings"));
+// Tapping the icon in the top bar opens a small panel with the connection details.
+function renderNetPop() {
+  const pop = $("#net-pop");
+  if (pop.hidden || !S) return;
+  const n = S.network;
+  const parts = [el("div", { class: "eyebrow" }, t("network"))];
+  if (!n.available) parts.push(el("p", { class: "muted small" }, t("net_unavailable")));
+  else {
+    for (const kind of ["ethernet", "wifi"]) {
+      const s = n[kind];
+      if (!s.present) continue;
+      const icon = el("span");
+      icon.innerHTML = netIcon(s.connected ? kind : kind === "wifi" ? null : "ethernet", s.signal);
+      const state = s.connecting ? t("net_connecting") : s.connected
+        ? (n.ethernet.connected && n.wifi.connected && n.primary === kind ? `${t("net_connected")} · ${t("net_in_use")}` : t("net_connected"))
+        : t("net_not_connected");
+      parts.push(el("div", { class: `net-line ${s.connected ? "on" : ""}` }, icon.firstChild,
+        el("div", { class: "nl-text" }, el("strong", {}, t(kind === "wifi" ? "net_wifi" : "net_ethernet")), el("span", { class: "nl-sub" }, state))));
+      if (s.connected) {
+        const rows = [];
+        if (kind === "wifi" && s.ssid) rows.push(["SSID", s.ssid]);
+        if (kind === "wifi" && s.signal != null) rows.push([t("net_signal"), `${s.signal} %`]);
+        if (s.ip) rows.push([t("net_ip_address"), s.prefix ? `${s.ip}/${s.prefix}` : s.ip]);
+        if (s.ipv4) rows.push([t("net_ip_settings"), t(s.ipv4.method === "manual" ? "net_static" : "net_dhcp")]);
+        if (s.gateway) rows.push([t("net_gateway"), s.gateway]);
+        if (s.dns && s.dns.length) rows.push([t("net_dns"), s.dns.join(", ")]);
+        parts.push(el("dl", { class: "kv" }, ...rows.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])));
+      }
+    }
+    if (n.simulated) parts.push(el("p", { class: "muted small" }, t("net_simulated")));
+  }
+  parts.push(el("div", { class: "row gap" },
+    // Connected: the details above say it all. No WiFi yet: offer to set it up right here.
+    n.available && n.wifi.present && !n.wifi.connected ? el("button", { class: "btn btn-primary btn-sm", onclick: () => { closeNetPop(); openWifi(); } }, t("net_connect_network")) : null,
+    el("button", { class: "btn btn-ghost btn-sm", onclick: () => { closeNetPop(); go("settings"); } }, t("net_settings_btn"))));
+  pop.replaceChildren(el("div", { class: "net-pop-card" }, ...parts));
+}
+function closeNetPop() { $("#net-pop").hidden = true; }
+$("#net").addEventListener("click", () => {
+  const pop = $("#net-pop");
+  pop.hidden = !pop.hidden;
+  renderNetPop();
+});
+$("#net-pop").addEventListener("click", (e) => { if (e.target.id === "net-pop") closeNetPop(); });
 
 // ---------------------------------------------------------------- WiFi setup
 let wifiNets = [], wifiBusy = "", wifiSel = null, wifiShowPw = false, osk = true, oskShift = false, oskSym = false, oskTarget = null;
