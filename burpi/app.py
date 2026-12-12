@@ -25,7 +25,7 @@ from .control.kettle import Kettle
 from .hal import build_hardware
 from .network import NetworkService
 from .safety import Safety
-from .updater import CHANNELS, Updater
+from .updater import CHANNELS, Updater, parse_version
 
 log = logging.getLogger(__name__)
 
@@ -33,6 +33,10 @@ REPO_RECIPES = Path(__file__).resolve().parent.parent / "recipes"
 
 # UI languages. Keep in sync with LANGUAGES in web/i18n.js (tests check this).
 LANGUAGES = ("cs", "da", "de", "en", "es", "fi", "fr", "is", "nb", "pl", "pt", "sk", "sv")
+
+# deploy/install.sh leaves this file in the data folder so the welcome screen (language, then
+# WiFi) shows again after a reinstall, even though settings.json is kept.
+FIRST_RUN_MARKER = "first-run"
 
 
 class CommandError(Exception):
@@ -71,7 +75,9 @@ class Brewery:
         self.name = bcfg.get("name", "BurPi")
         self.data_dir = Path(data_dir or bcfg.get("data_dir", "data")).resolve()
         self.data_dir.mkdir(parents=True, exist_ok=True)
+        fresh = not (self.data_dir / "settings.json").exists()
         self.settings = Settings(self.data_dir / "settings.json")
+        self._init_welcome(fresh)
         self.language = self.settings.get("language", bcfg.get("language", "en"))
         if self.language not in LANGUAGES:
             self.language = "en"
@@ -125,6 +131,44 @@ class Brewery:
 
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+
+    # --- welcome screen and what's new -------------------------------------
+    def _init_welcome(self, fresh: bool) -> None:
+        marker = self.data_dir / FIRST_RUN_MARKER
+        if marker.exists():
+            self.settings.set("setup_done", False)
+            try:
+                marker.unlink()
+            except OSError:
+                log.warning("Could not remove %s", marker)
+        elif "setup_done" not in self.settings.data:
+            # Installs from before the welcome screen are set up already; they get "what's new".
+            self.settings.set("setup_done", not fresh)
+
+    @property
+    def welcome(self) -> str | None:
+        """Which full-screen welcome to show: "setup" (first run), "whats_new" (after an
+        upgrade) or None."""
+        if not self.settings.get("setup_done", False):
+            return "setup"
+        seen = self.settings.get("seen_version")
+        if seen == __version__:
+            return None
+        cur, old = parse_version(__version__), parse_version(seen) if seen else None
+        if cur is not None and (old is None or cur > old):
+            return "whats_new"
+        return None
+
+    def finish_welcome(self) -> None:
+        with self.lock:
+            self.settings.set("setup_done", True)
+            self.settings.set("seen_version", __version__)
+            self.seq += 1
+            self.changed.notify_all()
+
+    def whats_new(self) -> dict:
+        seen = self.settings.get("seen_version")
+        return self.updater.notes_since(seen if seen != __version__ else None, __version__)
 
     # --- lifecycle -------------------------------------------------------
     def start(self) -> None:
@@ -299,6 +343,7 @@ class Brewery:
             "simulate": self.simulate,
             "speed": self.speed,
             "language": self.language,
+            "welcome": self.welcome,
             "temp_unit": self.temp_unit,
             "time": time.time(),
             "process_s": round(self.process_s, 1),

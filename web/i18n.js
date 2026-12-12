@@ -174,6 +174,7 @@ export const STRINGS = {
     bf_send_title: "Send til Brewfather", bf_status: "Ny status", bf_send: "Send", bf_sent: "Sendt {n} verdier til Brewfather",
     bf_measuredMashPh: "Mesk-pH", bf_measuredPreBoilGravity: "SG før kok", bf_measuredBoilSize: "Volum før kok (L)",
     bf_measuredOg: "OG", bf_measuredKettleSize: "Volum etter kok (L)", bf_measuredBatchSize: "Volum til gjæring (L)",
+    welcome_title: "Velkommen til BurPi", welcome_step: "Steg {n} av {total}", welcome_lang: "Velg språk. Du kan endre det senere under Innstillinger.", welcome_next: "Neste", welcome_back: "Tilbake", welcome_net_title: "Koble til et nettverk", welcome_net_text: "BurPi bruker nettverket til programvareoppdateringer og Brewfather. Du kan også gjøre dette senere under Innstillinger.", welcome_skip: "Hopp over", welcome_finish: "Begynn å brygge", whats_new_title: "Nytt i BurPi {version}", whats_new_loading: "Henter endringsloggen …", whats_new_offline: "Endringsloggen kunne ikke hentes. Koble BurPi til internett for å se den.", whats_new_empty: "Det finnes ingen endringslogg for denne versjonen.", whats_new_ok: "Skjønner",
   },
   en: {
     tab_brew: "Brew", tab_manual: "Manual", tab_recipes: "Recipes", tab_settings: "Settings",
@@ -317,6 +318,7 @@ export const STRINGS = {
     bf_send_title: "Send to Brewfather", bf_status: "New status", bf_send: "Send", bf_sent: "Sent {n} values to Brewfather",
     bf_measuredMashPh: "Mash pH", bf_measuredPreBoilGravity: "Pre-boil gravity", bf_measuredBoilSize: "Pre-boil volume (L)",
     bf_measuredOg: "OG", bf_measuredKettleSize: "Post-boil volume (L)", bf_measuredBatchSize: "Into fermenter (L)",
+    welcome_title: "Welcome to BurPi", welcome_step: "Step {n} of {total}", welcome_lang: "Choose your language. You can change it later under Settings.", welcome_next: "Next", welcome_back: "Back", welcome_net_title: "Connect to a network", welcome_net_text: "BurPi uses the network for software updates and Brewfather. You can also do this later under Settings.", welcome_skip: "Skip for now", welcome_finish: "Start brewing", whats_new_title: "What's new in BurPi {version}", whats_new_loading: "Fetching the release notes …", whats_new_offline: "The release notes could not be fetched. Connect BurPi to the internet to see them.", whats_new_empty: "There are no release notes for this version.", whats_new_ok: "Got it",
   },
   cs, da, de, es, fi, fr, is, pl, pt, sk, sv,
 };
