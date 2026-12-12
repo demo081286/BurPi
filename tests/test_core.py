@@ -268,3 +268,18 @@ def test_total_time_includes_heating(brewery):
     assert k.measured_rate and k.measured_rate > 0
     # The estimate goes down as the kettle heats.
     assert s.remaining_total_s(k) < with_heat - 15 * 60
+
+
+def test_pause_holds_the_current_temperature(brewery):
+    k = brewery.main_kettle
+    brewery.start_session("simple-pale-ale")
+    run(brewery, 5 * 60)
+    assert brewery.session.phase == "heating" and k.output > 50
+    t_pause = k.temp
+    brewery.session_command("pause")
+    assert k.mode == "auto" and k.target == pytest.approx(t_pause, abs=0.1)
+    run(brewery, 20 * 60)
+    assert brewery.hw.world.kettles["main"].water_c < t_pause + 1.5  # stopped climbing
+    brewery.session_command("resume")
+    brewery.tick(1.0)
+    assert k.target == brewery.session.step["target"]

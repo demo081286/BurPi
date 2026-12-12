@@ -74,10 +74,16 @@ class Session:
             return
         self.state = "paused"
         s = self.step
-        # Rests and actions keep holding their temperature while paused (protects the mash);
-        # boil and cooling switch the heaters off.
+        # Pausing stops the heating where it is: the kettle holds the temperature it has now
+        # (never more than the step's target), so a rest keeps protecting the mash while a
+        # heat-up stops climbing. Boil and cooling switch the heaters off.
         if s and s["type"] in ("boil", "cool"):
             kettle.set_off()
+        elif kettle.mode == "auto" and kettle.target is not None:
+            if kettle.temp is None:
+                kettle.set_off()
+            else:
+                kettle.set_auto(round(min(kettle.temp, kettle.target), 1))
 
     def resume(self) -> None:
         if self.state == "paused":

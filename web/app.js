@@ -825,8 +825,8 @@ function renderBrewers() {
     changed ? el("button", { class: "btn btn-primary", disabled: !!cur.error, onclick: applyBrewer }, t("brewer_apply")) : null,
     el("div", { class: "row gap wrap" },
       el("button", { class: "btn btn-secondary", onclick: () => openBrewerEditor(newBrewer(), null) }, `+ ${t("brewer_add")}`),
+      cur.error ? null : el("button", { class: "btn btn-ghost", onclick: () => editBrewer(cur) }, t("edit")),
       cur.error ? null : el("button", { class: "btn btn-ghost", onclick: () => copyBrewer(cur) }, t("brewer_copy")),
-      cur.editable ? el("button", { class: "btn btn-ghost", onclick: () => editBrewer(cur) }, t("edit")) : null,
       cur.kind === "custom" && cur.id !== brewers.active ? el("button", { class: "btn btn-ghost btn-danger-text", onclick: () => deleteBrewer(cur) }, t("delete")) : null),
   ];
   host.replaceChildren(el("div", { class: "ctrl" }, ...parts));
@@ -843,7 +843,15 @@ async function copyBrewer(b) {
   const spec = await api(`brewers/${encodeURIComponent(b.id)}`);
   openBrewerEditor({ ...spec, name: t("brewer_copy_name", { name: spec.name }) }, null);
 }
-async function editBrewer(b) { openBrewerEditor(await api(`brewers/${encodeURIComponent(b.id)}`), b.id); }
+// Custom brewers are edited in place. Built-in profiles and config.toml can't be changed from the
+// UI, so editing one saves your version as a custom brewer (and switches to it if it was running).
+let bdraftFrom = null;
+async function editBrewer(b) {
+  const spec = await api(`brewers/${encodeURIComponent(b.id)}`);
+  openBrewerEditor(spec, b.editable ? b.id : null);
+  bdraftFrom = b.editable ? null : b;
+  renderBrewerEditor();
+}
 async function deleteBrewer(b) {
   if (!(await confirmDialog(t("brewer_delete_title"), b.name, t("delete")))) return;
   brewers = await api(`brewers/${encodeURIComponent(b.id)}`, undefined, "DELETE");
@@ -861,6 +869,7 @@ let bdraft = null, bdraftId = null;
 function openBrewerEditor(spec, id) {
   bdraft = JSON.parse(JSON.stringify(spec));
   bdraftId = id;
+  bdraftFrom = null;
   renderBrewerEditor();
   $("#brewer-ed").hidden = false;
 }
@@ -898,9 +907,10 @@ function renderBrewerEditor() {
   ed.replaceChildren(
     el("div", { class: "editor-head" },
       el("button", { class: "btn btn-ghost", onclick: () => { ed.hidden = true; } }, t("cancel")),
-      el("h2", {}, bdraftId ? t("brewer_edit") : t("brewer_add")),
+      el("h2", {}, bdraftId || bdraftFrom ? t("brewer_edit") : t("brewer_add")),
       el("button", { class: "btn btn-primary", onclick: saveBrewer }, t("save"))),
     el("div", { class: "editor-body" },
+      bdraftFrom ? el("p", { class: "notice" }, t("brewer_edit_copy", { name: bdraftFrom.name })) : null,
       el("div", { class: "card" }, el("div", { class: "estep-grid" },
         field(t("name"), bind(d, "name", { placeholder: t("brewer_name_hint") }), "wide"),
         field(t("brewer_volume"), bind(d, "volume_l", { inputmode: "decimal" }, numCast)))),
@@ -929,9 +939,17 @@ function renderBrewerEditor() {
 }
 async function saveBrewer() {
   const wasActive = bdraftId && brewers && bdraftId === brewers.active;
+  const replaces = bdraftFrom && brewers && bdraftFrom.id === brewers.active ? bdraftFrom : null;
   const res = await api(bdraftId ? `brewers/${encodeURIComponent(bdraftId)}` : "brewers", bdraft);
   $("#brewer-ed").hidden = true;
   toast(t("saved"));
+  if (replaces) {
+    try {
+      await api("brewers/activate", { brewer: res.id, simulate: brewers.simulate });
+      setTimeout(() => location.reload(), 600);
+      return;
+    } catch { /* busy brewing: saved, the brewer can switch later */ }
+  }
   if (wasActive) { setTimeout(() => location.reload(), 600); return; }
   brewers = res;
   brewerPick = { brewer: res.id, simulate: brewerPick ? brewerPick.simulate : res.simulate };
