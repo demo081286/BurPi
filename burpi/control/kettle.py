@@ -202,6 +202,7 @@ class Kettle:
             "name": self.name,
             "temp": None if self.temp is None else round(self.temp, 2),
             "target": self.target,
+            "target_tolerance_c": self.target_tolerance_c,
             "mode": self.mode,
             "manual_power": self.manual_power,
             "output": round(self.output, 1),

@@ -1,0 +1,14 @@
+// Lets the BurPi service show the network status, join WiFi networks and choose
+// between Ethernet and WiFi from Settings > Network. Installed by deploy/install.sh
+// to /etc/polkit-1/rules.d/50-burpi-network.rules.
+polkit.addRule(function (action, subject) {
+  if (subject.user !== "burpi") return polkit.Result.NOT_HANDLED;
+  if (action.id === "org.freedesktop.NetworkManager.network-control" ||
+      action.id === "org.freedesktop.NetworkManager.wifi.scan" ||
+      action.id === "org.freedesktop.NetworkManager.enable-disable-wifi" ||
+      action.id === "org.freedesktop.NetworkManager.settings.modify.system" ||
+      action.id === "org.freedesktop.NetworkManager.settings.modify.own") {
+    return polkit.Result.YES;
+  }
+  return polkit.Result.NOT_HANDLED;
+});

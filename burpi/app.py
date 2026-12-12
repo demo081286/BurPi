@@ -23,6 +23,7 @@ from .config import Settings
 from .control.autotune import AutotuneError
 from .control.kettle import Kettle
 from .hal import build_hardware
+from .network import NetworkService
 from .safety import Safety
 from .updater import CHANNELS, Updater
 
@@ -108,6 +109,9 @@ class Brewery:
         self.brewfather = BrewfatherService(self.settings, self.recipes, lambda: self.language,
                                             sample=self.stream_sample, simulate=simulate,
                                             device_name=self.name)
+        # Network status for the top bar and WiFi setup. Never touched while holding self.lock:
+        # joining a WiFi network can take half a minute.
+        self.network = NetworkService(self.settings, simulate=simulate)
 
         self.session: Session | None = None
         self._session_path = self.data_dir / "session.json"
@@ -122,11 +126,13 @@ class Brewery:
         self._thread = threading.Thread(target=self._loop, name="control-loop", daemon=True)
         self._thread.start()
         self.brewfather.start()
+        self.network.start()
         _sd_notify("READY=1")
 
     def close(self) -> None:
         self._stop.set()
         self.brewfather.close()
+        self.network.close()
         if self._thread:
             self._thread.join(timeout=3)
         with self.lock:
@@ -300,6 +306,7 @@ class Brewery:
             "session": (self.session.snapshot(self.kettles.get(self.session.kettle_id))
                         if self.session else None),
             "faults": self.safety.snapshot(),
+            "network": self.network.status(),
             "events": list(self.events)[-20:],
             "sim": ({kid: {"dry": sk.dry, "disconnected": sk.sensor_disconnected,
                            "water_c": round(sk.water_c, 2)}

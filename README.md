@@ -69,6 +69,7 @@ CraftBeerPi showed that people want this. BurPi aims to make it feel like a fini
 | ✅ | BeerXML import (BeerSmith, Brewer's Friend, …) and an on-screen recipe editor |
 | ✅ | Live UI over Server-Sent Events, Norwegian and English |
 | ✅ | Session recovery after restart, CSV logs of every brew |
+| ✅ | Kettle temperature and network status in the top bar, WiFi setup and Ethernet/WiFi priority on the touch screen |
 | ✅ | API limited to the local network, one-tap updates from GitHub Releases with automatic rollback |
 | ✅ | Drivers: MAX31865 (PT100/PT1000), DS18B20, NTC thermistors (ADS1115), GPIO relays/SSRs, simulator |
 | 🔜 | Fermentation control, multi-vessel (HERMS/RIMS), notifications to phone |
