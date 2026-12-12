@@ -50,6 +50,8 @@ UNITS = ("burpi.service", "burpi-update.service", "burpi-update.path")
 SYSTEMD_DIR = Path("/etc/systemd/system")
 # Lets the service manage WiFi through NetworkManager (Settings > Network).
 POLKIT_RULE = ("burpi-network.rules", Path("/etc/polkit-1/rules.d/50-burpi-network.rules"))
+# mDNS announcement for the Android app; only installed where avahi-daemon is present.
+AVAHI_SERVICE = ("burpi.avahi-service", Path("/etc/avahi/services/burpi.service"))
 
 
 class UpdateError(Exception):
@@ -153,6 +155,16 @@ def install_units(release: Path) -> None:
         subprocess.run(["systemctl", "daemon-reload"], check=False)
 
 
+def install_avahi(release: Path, port: int) -> None:
+    """Announce BurPi over mDNS (``_burpi._tcp``) so the Android app can find it."""
+    src, dst = release / "deploy" / AVAHI_SERVICE[0], AVAHI_SERVICE[1]
+    if not src.is_file() or not dst.parent.is_dir():
+        return
+    text = src.read_text(encoding="utf-8").replace("@PORT@", str(int(port)))
+    if not dst.exists() or dst.read_text(encoding="utf-8") != text:
+        dst.write_text(text, encoding="utf-8")  # avahi-daemon picks up changes by itself
+
+
 def point_current(root: Path, release: Path) -> None:
     tmp = root / "current.new"
     if tmp.is_symlink() or tmp.exists():
@@ -231,6 +243,7 @@ def run(config_path: str, data_dir: Path, root: Path = INSTALL_ROOT) -> int:
 
     status.set("restarting", f"Starting {tag}")
     install_units(new)
+    install_avahi(new, port)
     point_current(root, new)
     subprocess.run(["systemctl", "restart", "burpi.service"], check=False)
     if wait_healthy(port, version):

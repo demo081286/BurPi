@@ -151,5 +151,6 @@ workflow publishes `v0.3.0-beta.1` as a pre-release by itself.
    `main`.
 2. On GitHub, open **Actions > Release > Run workflow**, keep the branch on `main` and press
    **Run workflow**. (From a terminal, `git tag v0.2.0 && git push origin v0.2.0` does the same.)
-3. The workflow runs the tests, creates the tag and publishes the release. Versions with a `-`
+3. The workflow runs the tests, builds the Android app, creates the tag and publishes the release
+   with `BurPi-vX.Y.Z.apk` attached (signing key: [docs/android.md](android.md#signing-key-maintainers)). Versions with a `-`
    suffix become pre-releases, which only the Beta channel sees.

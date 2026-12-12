@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BurPi</string>
+    <string name="connect_intro">Your phone needs to be on the same network as BurPi.</string>
+    <string name="searching">Looking for BurPi on this network…</string>
+    <string name="found_none">No BurPi found. Check that it is switched on and that your phone is on the same WiFi, or type its address below.</string>
+    <string name="found_some">Tap the BurPi you want to use.</string>
+    <string name="search_again">Search again</string>
+    <string name="manual_title">Or type the address</string>
+    <string name="manual_hint">192.168.1.50</string>
+    <string name="manual_help">The address is shown on BurPi\'s screen under Settings › Network. Port 8080 is used unless you add another one (192.168.1.50:8081).</string>
+    <string name="connect">Connect</string>
+    <string name="connecting">Connecting to %1$s…</string>
+    <string name="bad_address">That doesn\'t look like an address. Type something like 192.168.1.50.</string>
+    <string name="no_answer">No BurPi answered at %1$s.</string>
+    <string name="last_used">Last used</string>
+    <string name="error_title">Can\'t reach BurPi</string>
+    <string name="error_text">%1$s doesn\'t answer. Check that BurPi is on and that your phone is on the same network.</string>
+    <string name="retry">Try again</string>
+    <string name="choose_other">Choose another BurPi</string>
+    <string name="channel_alerts">Brew alerts</string>
+    <string name="channel_alerts_desc">Hop additions, steps that need you and safety faults.</string>
+    <string name="channel_brewing">Brew in progress</string>
+    <string name="channel_brewing_desc">Shown while BurPi heats, so alerts keep coming when the app is in the background.</string>
+    <string name="brewing_title">BurPi is working</string>
+    <string name="brewing_text">Alerts come here while the app is in the background.</string>
+</resources>

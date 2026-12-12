@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connect_intro">Telefonen må være på samme nettverk som BurPi.</string>
+    <string name="searching">Ser etter BurPi på dette nettverket…</string>
+    <string name="found_none">Fant ingen BurPi. Sjekk at den er slått på og at telefonen er på samme WiFi, eller skriv inn adressen under.</string>
+    <string name="found_some">Trykk på BurPi-en du vil bruke.</string>
+    <string name="search_again">Søk på nytt</string>
+    <string name="manual_title">Eller skriv inn adressen</string>
+    <string name="manual_hint">192.168.1.50</string>
+    <string name="manual_help">Adressen står på BurPi-skjermen under Innstillinger › Nettverk. Port 8080 brukes hvis du ikke skriver en annen (192.168.1.50:8081).</string>
+    <string name="connect">Koble til</string>
+    <string name="connecting">Kobler til %1$s…</string>
+    <string name="bad_address">Det ser ikke ut som en adresse. Skriv for eksempel 192.168.1.50.</string>
+    <string name="no_answer">Ingen BurPi svarte på %1$s.</string>
+    <string name="last_used">Sist brukt</string>
+    <string name="error_title">Får ikke kontakt med BurPi</string>
+    <string name="error_text">%1$s svarer ikke. Sjekk at BurPi er på og at telefonen er på samme nettverk.</string>
+    <string name="retry">Prøv igjen</string>
+    <string name="choose_other">Velg en annen BurPi</string>
+    <string name="channel_alerts">Bryggevarsler</string>
+    <string name="channel_alerts_desc">Humletilsetninger, steg som trenger deg og sikkerhetsfeil.</string>
+    <string name="channel_brewing">Brygging pågår</string>
+    <string name="channel_brewing_desc">Vises mens BurPi varmer, så varsler kommer selv om appen er i bakgrunnen.</string>
+    <string name="brewing_title">BurPi jobber</string>
+    <string name="brewing_text">Varsler kommer hit mens appen er i bakgrunnen.</string>
+</resources>

@@ -99,8 +99,22 @@ function chime(times = 3) {
   } catch { /* no audio available */ }
 }
 
+// The BurPi Android app shows this page in a WebView and adds window.BurPiApp. It turns alerts
+// into phone notifications and keeps the connection (and the screen) alive while BurPi works.
+const nativeApp = window.BurPiApp || null;
+function notifyApp(title, text) {
+  try { if (nativeApp) nativeApp.alert(String(title || ""), String(text || "")); } catch { /* old app */ }
+}
+let appBusy = null;
+function tellAppBusy(busy) {
+  if (!nativeApp || busy === appBusy) return;
+  appBusy = busy;
+  try { nativeApp.setBrewing(busy); } catch { /* old app */ }
+}
+
 const alertQueue = [];
 function showAlert(eyebrow, title, text) {
+  notifyApp(eyebrow && eyebrow !== "🍺" ? `${eyebrow}: ${title}` : title, text);
   alertQueue.push({ eyebrow, title, text });
   if (alertQueue.length === 1) nextAlert();
 }
@@ -259,6 +273,8 @@ function render(snap) {
   if (snap.language && snap.language !== lang && STRINGS[snap.language]) { lang = snap.language; localStorage.setItem("burpi.lang", lang); applyStrings(); renderRecipes(); }
   const k = kettleOf(snap);
   const sess = snap.session;
+  tellAppBusy(!!(sess && (sess.state === "running" || sess.state === "paused"))
+    || snap.kettles.some((x) => x.mode && x.mode !== "off"));
 
   // history
   const lastP = history[history.length - 1];
@@ -313,9 +329,9 @@ function onEvent(e) {
   switch (e.type) {
     case "hop_addition": showAlert(t("hop_now"), `${e.name}`, e.amount); break;
     case "action_required": showAlert(t("action_needed"), e.name, e.message); break;
-    case "boil_started": chime(2); toast(t("ev_boil_started")); break;
+    case "boil_started": chime(2); toast(t("ev_boil_started")); notifyApp(t("ev_boil_started"), ""); break;
     case "session_done": showAlert("🍺", t("session_done_title"), t("session_done_text")); break;
-    case "fault": chime(4); break;
+    case "fault": chime(4); notifyApp(t("fault_title"), STRINGS.en[`fault_${e.code}`] ? t(`fault_${e.code}`, p) : t("ev_fault")); break;
     case "autotune_done": chime(2); toast(t("ev_autotune_done", p)); break;
     case "step_started": break;
     default: { const key = `ev_${e.type}`; if (STRINGS.en[key]) toast(t(key, p)); }

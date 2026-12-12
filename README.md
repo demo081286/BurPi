@@ -77,7 +77,8 @@ CraftBeerPi showed that people want this. BurPi aims to make it feel like a fini
 | ✅ | Kettle temperature and network status in the top bar, WiFi setup and Ethernet/WiFi priority on the touch screen |
 | ✅ | API limited to the local network, one-tap updates from GitHub Releases with automatic rollback |
 | ✅ | Drivers: MAX31865 (PT100/PT1000), DS18B20, NTC thermistors (ADS1115), GPIO relays/SSRs, simulator |
-| 🔜 | Fermentation control, multi-vessel (HERMS/RIMS), notifications to phone |
+| ✅ | [Android app](docs/android.md): finds BurPi on the network, same screens as the touch display, brew alerts as notifications |
+| 🔜 | Fermentation control, multi-vessel (HERMS/RIMS) |
 
 ## Try it in 30 seconds (no hardware)
 
@@ -97,6 +98,11 @@ sudo ./deploy/install.sh config/generic-all-in-one.toml
 
 Then see [docs/install.md](docs/install.md) for kiosk mode (full-screen Chromium on the touch display)
 and [docs/retrofit.md](docs/retrofit.md) for wiring.
+
+## Android app
+
+Download `BurPi-vX.Y.Z.apk` from the [releases](https://github.com/demo081286/BurPi/releases) and see
+[docs/android.md](docs/android.md).
 
 > ⚠️ **Mains electricity kills.** An all-in-one brewer draws 2–3 kW at 230 V. Have the power side
 > built or checked by a qualified electrician, always use an RCD (residual current device), and keep a

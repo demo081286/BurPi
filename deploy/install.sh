@@ -17,7 +17,7 @@ PROFILE="${1:-config/braumeister-plus-50.toml}"
 
 echo "==> Packages"
 apt-get update -qq
-apt-get install -y -qq python3 python3-gpiozero python3-spidev python3-lgpio curl
+apt-get install -y -qq python3 python3-gpiozero python3-spidev python3-lgpio curl avahi-daemon
 
 echo "==> Enable SPI (MAX31865), 1-wire (DS18B20) and I2C (ADS1115 for NTC probes)"
 raspi-config nonint do_spi 0 || true
@@ -51,6 +51,12 @@ cp deploy/burpi.service deploy/burpi-update.service deploy/burpi-update.path /et
 # Settings > Network (WiFi setup, Ethernet/WiFi priority) goes through NetworkManager.
 if [ -d /etc/polkit-1/rules.d ]; then
   cp deploy/burpi-network.rules /etc/polkit-1/rules.d/50-burpi-network.rules
+fi
+
+# Announce BurPi on the network (mDNS), so the Android app finds it without an IP address.
+if [ -d /etc/avahi/services ]; then
+  PORT=$(python3 -c 'import sys, tomllib; print(int(tomllib.load(open(sys.argv[1], "rb")).get("burpi", {}).get("port", 8080)))' /etc/burpi/config.toml)
+  sed "s/@PORT@/$PORT/" deploy/burpi.avahi-service > /etc/avahi/services/burpi.service
 fi
 
 echo "==> Kiosk (full-screen UI on the display)"

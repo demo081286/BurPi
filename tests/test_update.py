@@ -164,6 +164,7 @@ def install(tmp_path, monkeypatch):
     monkeypatch.setattr(update_apply, "_get", lambda url, **kw: make_tarball())
     monkeypatch.setattr(update_apply, "SYSTEMD_DIR", tmp_path / "systemd")
     monkeypatch.setattr(update_apply, "POLKIT_RULE", ("burpi-network.rules", tmp_path / "polkit" / "50-burpi.rules"))
+    monkeypatch.setattr(update_apply, "AVAHI_SERVICE", ("burpi.avahi-service", tmp_path / "avahi" / "burpi.service"))
     monkeypatch.setattr(update_apply.subprocess, "run", lambda cmd, **kw: restarts.append(cmd)
                         if cmd[0] == "systemctl" else _real_run(cmd, **kw))
     monkeypatch.setattr(update_apply, "local_state", lambda port: None)
@@ -296,6 +297,7 @@ def rollback_env(installed, tmp_path, monkeypatch):
     monkeypatch.setattr(update_apply, "_get", lambda url, **kw: pytest.fail("rollback must not download"))
     monkeypatch.setattr(update_apply, "SYSTEMD_DIR", tmp_path / "systemd")
     monkeypatch.setattr(update_apply, "POLKIT_RULE", ("burpi-network.rules", tmp_path / "polkit" / "50-burpi.rules"))
+    monkeypatch.setattr(update_apply, "AVAHI_SERVICE", ("burpi.avahi-service", tmp_path / "avahi" / "burpi.service"))
     monkeypatch.setattr(update_apply.subprocess, "run", lambda cmd, **kw: restarts.append(cmd)
                         if cmd[0] == "systemctl" else _real_run(cmd, **kw))
     monkeypatch.setattr(update_apply, "local_state", lambda port: None)
@@ -339,3 +341,16 @@ def test_rollback_only_to_the_previous_version(rollback_env, version):
     assert update_apply.run(str(PROFILE), data, root) == 1
     assert (root / "current").resolve().name == "v0.4.0-beta.1"
     assert restarts == []
+
+
+def test_install_avahi_announces_the_configured_port(tmp_path, monkeypatch):
+    release = tmp_path / "release"
+    (release / "deploy").mkdir(parents=True)
+    (release / "deploy" / "burpi.avahi-service").write_text("<port>@PORT@</port>")
+    dst = tmp_path / "avahi" / "burpi.service"
+    monkeypatch.setattr(update_apply, "AVAHI_SERVICE", ("burpi.avahi-service", dst))
+    update_apply.install_avahi(release, 8080)
+    assert not dst.exists()  # no avahi-daemon (no services folder): nothing to do
+    dst.parent.mkdir()
+    update_apply.install_avahi(release, 9090)
+    assert dst.read_text() == "<port>9090</port>"
