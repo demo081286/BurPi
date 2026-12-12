@@ -134,4 +134,5 @@ export default {
   bf_send_title: "Send til Brewfather", bf_status: "Ny status", bf_send: "Send", bf_sent: "Sendte {n} værdier til Brewfather",
   bf_measuredMashPh: "Mæske-pH", bf_measuredPreBoilGravity: "Massefylde før kog", bf_measuredBoilSize: "Volumen før kog (L)",
   bf_measuredOg: "OG", bf_measuredKettleSize: "Volumen efter kog (L)", bf_measuredBatchSize: "I gærbeholderen (L)",
+  net_ip_settings: "IP-indstillinger", net_dhcp: "DHCP", net_static: "Statisk IP", net_dhcp_help: "Routeren giver BurPi en adresse automatisk. Det passer til de fleste.", net_ip_address: "IP-adresse", net_ip_subnet: "Subnet (24 eller 255.255.255.0)", net_ip_gateway: "Gateway (router)", net_ip_dns: "DNS-servere (kommasepareret)", net_ip_note: "Hvis du skifter adresse, skal telefoner og pc'er åbne BurPi på den nye adresse.", net_ip_confirm_title: "Ændre IP-indstillinger?", net_ip_confirm_static: "BurPi får adressen {ip}. Forbindelsen genstartes, og du kan miste kontakten et øjeblik.", net_ip_confirm_dhcp: "BurPi får sin adresse fra routeren. Forbindelsen genstartes, og adressen kan ændre sig.",
 };

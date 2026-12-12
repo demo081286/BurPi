@@ -134,4 +134,5 @@ export default {
   bf_send_title: "Lähetä Brewfatheriin", bf_status: "Uusi tila", bf_send: "Lähetä", bf_sent: "Lähetettiin {n} arvoa Brewfatheriin",
   bf_measuredMashPh: "Mäskin pH", bf_measuredPreBoilGravity: "Ominaispaino ennen keittoa", bf_measuredBoilSize: "Tilavuus ennen keittoa (L)",
   bf_measuredOg: "OG", bf_measuredKettleSize: "Tilavuus keiton jälkeen (L)", bf_measuredBatchSize: "Käymisastiaan (L)",
+  net_ip_settings: "IP-asetukset", net_dhcp: "DHCP", net_static: "Kiinteä IP", net_dhcp_help: "Reititin antaa BurPille osoitteen automaattisesti. Tämä sopii useimmille.", net_ip_address: "IP-osoite", net_ip_subnet: "Aliverkko (24 tai 255.255.255.0)", net_ip_gateway: "Yhdyskäytävä (reititin)", net_ip_dns: "DNS-palvelimet (pilkuin eroteltuina)", net_ip_note: "Jos vaihdat osoitteen, puhelinten ja tietokoneiden täytyy avata BurPi uudesta osoitteesta.", net_ip_confirm_title: "Muutetaanko IP-asetuksia?", net_ip_confirm_static: "BurPi saa osoitteen {ip}. Yhteys käynnistyy uudelleen, ja yhteys voi katketa hetkeksi.", net_ip_confirm_dhcp: "BurPi saa osoitteensa reitittimeltä. Yhteys käynnistyy uudelleen, ja osoite voi muuttua.",
 };
