@@ -145,19 +145,28 @@ function confirmDialog(title, text, okLabel) {
 // ---------------------------------------------------------------- gauge
 const ARC = 270, R = 86, R2 = 72;
 const circ = (r) => 2 * Math.PI * r;
-let gaugeSeq = 0;
+// Temperature colour (°C): blue when cold, shifting gradually towards red as it nears 100 °C.
+// The stops go through violet, so the arc never passes green or yellow on the way.
+const TEMP_STOPS = [[20, [61, 155, 255]], [45, [124, 108, 255]], [75, [232, 69, 122]], [100, [255, 59, 48]]];
+function tempColor(c) {
+  if (c == null || c <= TEMP_STOPS[0][0]) return `rgb(${TEMP_STOPS[0][1]})`;
+  for (let i = 1; i < TEMP_STOPS.length; i++) {
+    const [c1, hi] = TEMP_STOPS[i], [c0, lo] = TEMP_STOPS[i - 1];
+    if (c <= c1) {
+      const f = (c - c0) / (c1 - c0);
+      return `rgb(${lo.map((v, j) => Math.round(v + (hi[j] - v) * f))})`;
+    }
+  }
+  return `rgb(${TEMP_STOPS[TEMP_STOPS.length - 1][1]})`;
+}
 function makeGauge(host) {
-  const gid = `gg${++gaugeSeq}`;
   const NS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(NS, "svg");
   svg.setAttribute("viewBox", "0 0 200 200");
   svg.innerHTML = `
-    <defs><linearGradient id="${gid}" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#52c4ff"/><stop offset=".55" stop-color="#f5a524"/><stop offset="1" stop-color="#ff5a2a"/>
-    </linearGradient></defs>
     <g transform="rotate(135 100 100)">
       <circle cx="100" cy="100" r="${R}" fill="none" stroke="#252a34" stroke-width="12" stroke-linecap="round" stroke-dasharray="${circ(R) * ARC / 360} 999"/>
-      <circle class="g-val" cx="100" cy="100" r="${R}" fill="none" stroke="url(#${gid})" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 999" style="transition:stroke-dasharray .8s ease"/>
+      <circle class="g-val" cx="100" cy="100" r="${R}" fill="none" stroke="${tempColor(null)}" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 999" style="transition:stroke-dasharray .8s ease, stroke .8s ease"/>
       <circle cx="100" cy="100" r="${R2}" fill="none" stroke="#1d2129" stroke-width="5" stroke-linecap="round" stroke-dasharray="${circ(R2) * ARC / 360} 999"/>
       <circle class="g-pow" cx="100" cy="100" r="${R2}" fill="none" stroke="#ff7a3d" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 999" style="transition:stroke-dasharray .8s ease"/>
     </g>
@@ -173,6 +182,7 @@ function makeGauge(host) {
     const frac = (v) => Math.max(0, Math.min(1, (v ?? 0) / 100));
     val.setAttribute("stroke-dasharray", `${circ(R) * ARC / 360 * frac(k.temp)} 999`);
     val.style.opacity = k.temp == null ? 0 : 1;
+    val.setAttribute("stroke", tempColor(k.temp));
     pow.setAttribute("stroke-dasharray", `${circ(R2) * ARC / 360 * (k.output / 100)} 999`);
     pow.style.opacity = k.output > 0.5 ? 1 : 0;
     if ((k.mode === "auto" || k.mode === "autotune") && k.target != null) {
