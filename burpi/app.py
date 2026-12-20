@@ -13,7 +13,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-from . import __version__
+from . import DONATE_URL, __version__
 from .brew.beerxml import parse_beerxml
 from .brew.brewlog import KEEP_DEFAULT, BrewLog, BrewLogError
 from .brew.recipe import RecipeStore
@@ -349,6 +349,7 @@ class Brewery:
         kettle_pumps = {p.id for k in self.kettles.values() for p in k.pumps}
         return {
             "version": __version__,
+            "donate_url": DONATE_URL,
             "seq": self.seq,
             "name": self.name,
             "brewer": self.brewer_id,
@@ -675,18 +676,6 @@ class Brewery:
         except ValueError as exc:
             raise CommandError(str(exc)) from None
         self._emit("update_requested", tag=tag)
-
-    def request_rollback(self, version: str) -> None:
-        with self.lock:
-            if self.session and self.session.active:
-                raise CommandError("Finish or stop the brew before going back")
-            if any(k.output > 0 or k.mode == "autotune" for k in self.kettles.values()):
-                raise CommandError("Switch the heaters off before going back")
-        try:
-            self.updater.request_rollback(version)
-        except ValueError as exc:
-            raise CommandError(str(exc)) from None
-        self._emit("rollback_requested", version=version)
 
     def sim_command(self, kid: str, dry: bool | None = None, disconnected: bool | None = None,
                     water_c: float | None = None) -> None:

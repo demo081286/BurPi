@@ -194,6 +194,12 @@ python3 -m burpi --sim --speed 60 -v
 
 The UI is plain HTML/CSS/JS modules in `web/` — edit and reload, no build step.
 
+## Support BurPi
+
+BurPi is free and stays free. If it makes your brew days better and you'd like to help pay for the
+server and domain, a small donation of 1–10 $ on [Ko-fi](https://ko-fi.com/Demo86) is very welcome.
+You'll also find the link, and a QR code on the touch screen, under **Settings > Support BurPi**.
+
 ## License
 
 MIT. Contributions welcome: profiles and drivers for more machines, translations, and brew-day ideas.

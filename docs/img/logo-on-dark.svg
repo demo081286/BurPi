@@ -1,19 +1,41 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 150">
-  <g transform="translate(0 15)">
-  <!-- glass -->
-  <path d="M26 40h56v50a16 16 0 0 1-16 16H42a16 16 0 0 1-16-16z" fill="#f5a524"/>
-  <!-- shine -->
-  <path d="M34 50v36a8 8 0 0 0 8 8" fill="none" stroke="#ffd27a" stroke-width="5" stroke-linecap="round" opacity=".7"/>
-  <!-- handle -->
-  <path d="M82 52h8a12 12 0 0 1 12 12v8a12 12 0 0 1-12 12h-8" fill="none" stroke="#f5a524" stroke-width="9" stroke-linejoin="round"/>
-  <!-- foam -->
-  <g fill="#fff6e6">
-    <circle cx="34" cy="36" r="12"/><circle cx="53" cy="28" r="15"/><circle cx="72" cy="35" r="12"/>
-    <rect x="26" y="36" width="56" height="10" rx="3"/>
-    <path d="M60 44h12v10a6 6 0 0 1-12 0z"/>
-  </g>
-  <!-- bubbles -->
-  <g fill="#fff6e6"><circle cx="56" cy="72" r="3.2" opacity=".75"/><circle cx="66" cy="86" r="4.2" opacity=".6"/><circle cx="50" cy="94" r="2.4" opacity=".7"/></g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 299 110">
+<!-- BurPi logo: the mug is the P (glass = stem, handle = bowl). The shared P in the wordmark is split: stem in the 'Bur' colour, bowl in the 'Pi' amber. -->
+<g transform="translate(0 5)">
+<defs><clipPath id="m-beer"><path d="M25 30h36v53a7 7 0 0 1-7 7H32a7 7 0 0 1-7-7z"/></clipPath><linearGradient id="m-g1" gradientUnits="userSpaceOnUse" x1="0" y1="30" x2="0" y2="90"><stop offset="0" stop-color="#ffcf4d"/><stop offset="0.55" stop-color="#f5a524"/><stop offset="1" stop-color="#c9730a"/></linearGradient><linearGradient id="m-g2" gradientUnits="userSpaceOnUse" x1="25" y1="0" x2="61" y2="0"><stop offset="0" stop-color="#000000" stop-opacity="0.18"/><stop offset="0.25" stop-color="#000000" stop-opacity="0"/><stop offset="0.75" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity="0.28"/></linearGradient><linearGradient id="m-g3" gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="0" y2="46"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#f1dfbd"/></linearGradient></defs>
+<path d="M61 38h7a15.5 15.5 0 0 1 0 31h-7" fill="none" stroke="#e9b25a" stroke-width="10.5" stroke-linecap="round"/>
+<path d="M61 38h7a15.5 15.5 0 0 1 0 31h-7" fill="none" stroke="#ffe3a8" stroke-width="3.2" stroke-linecap="round" stroke-opacity="0.8"/>
+<path d="M22 27h42v57a10 10 0 0 1-10 10H32a10 10 0 0 1-10-10z" fill="#ffffff" fill-opacity="0.16" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.45"/>
+<g clip-path="url(#m-beer)">
+<path d="M25.01 30h35.98a0.01 0.01 0 0 1 0.01 0.01v59.98a0.01 0.01 0 0 1 -0.01 0.01h-35.98a0.01 0.01 0 0 1 -0.01 -0.01v-59.98a0.01 0.01 0 0 1 0.01 -0.01z" fill="url(#m-g1)"/>
+<path d="M32.7 34h0a1.7 1.7 0 0 1 1.7 1.7v46.6a1.7 1.7 0 0 1 -1.7 1.7h-0a1.7 1.7 0 0 1 -1.7 -1.7v-46.6a1.7 1.7 0 0 1 1.7 -1.7z" fill="#ffffff" fill-opacity="0.13"/>
+<path d="M43 34h0a1.7 1.7 0 0 1 1.7 1.7v46.6a1.7 1.7 0 0 1 -1.7 1.7h-0a1.7 1.7 0 0 1 -1.7 -1.7v-46.6a1.7 1.7 0 0 1 1.7 -1.7z" fill="#ffffff" fill-opacity="0.13"/>
+<path d="M53.3 34h0a1.7 1.7 0 0 1 1.7 1.7v46.6a1.7 1.7 0 0 1 -1.7 1.7h-0a1.7 1.7 0 0 1 -1.7 -1.7v-46.6a1.7 1.7 0 0 1 1.7 -1.7z" fill="#ffffff" fill-opacity="0.13"/>
+<path d="M37.5 34h0a1.5 1.5 0 0 1 1.5 1.5v47a1.5 1.5 0 0 1 -1.5 1.5h-0a1.5 1.5 0 0 1 -1.5 -1.5v-47a1.5 1.5 0 0 1 1.5 -1.5z" fill="#7a3f00" fill-opacity="0.14"/>
+<path d="M47.9 34h0a1.5 1.5 0 0 1 1.5 1.5v47a1.5 1.5 0 0 1 -1.5 1.5h-0a1.5 1.5 0 0 1 -1.5 -1.5v-47a1.5 1.5 0 0 1 1.5 -1.5z" fill="#7a3f00" fill-opacity="0.14"/>
+<path d="M58.1 34h0a1.5 1.5 0 0 1 1.5 1.5v47a1.5 1.5 0 0 1 -1.5 1.5h-0a1.5 1.5 0 0 1 -1.5 -1.5v-47a1.5 1.5 0 0 1 1.5 -1.5z" fill="#7a3f00" fill-opacity="0.14"/>
+<path d="M25.01 30h35.98a0.01 0.01 0 0 1 0.01 0.01v59.98a0.01 0.01 0 0 1 -0.01 0.01h-35.98a0.01 0.01 0 0 1 -0.01 -0.01v-59.98a0.01 0.01 0 0 1 0.01 -0.01z" fill="url(#m-g2)"/>
+<path d="M32.9 70a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0z" fill="#fff6e0" fill-opacity="0.8"/>
+<path d="M34.1 62a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0z" fill="#fff6e0" fill-opacity="0.7"/>
+<path d="M33.6 54a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0z" fill="#fff6e0" fill-opacity="0.6"/>
+<path d="M48.7 76a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0z" fill="#fff6e0" fill-opacity="0.75"/>
+<path d="M50 66a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z" fill="#fff6e0" fill-opacity="0.65"/>
+<path d="M49.5 57a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0z" fill="#fff6e0" fill-opacity="0.55"/>
+<path d="M42.1 81a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0z" fill="#fff6e0" fill-opacity="0.6"/>
+<path d="M55.2 50a0.8 0.8 0 1 0 1.6 0a0.8 0.8 0 1 0 -1.6 0z" fill="#fff6e0" fill-opacity="0.5"/>
 </g>
-  <text x="128" y="112" font-family="Inter Display, Inter, sans-serif" font-weight="800" font-size="92" letter-spacing="-3" fill="#f3efe8">Bur<tspan fill="#f5a524">Pi</tspan></text>
+<path d="M26.7 86h32.6a3.2 3.2 0 0 1 3.2 3.2v0.1a3.2 3.2 0 0 1 -3.2 3.2h-32.6a3.2 3.2 0 0 1 -3.2 -3.2v-0.1a3.2 3.2 0 0 1 3.2 -3.2z" fill="#ffffff" fill-opacity="0.22"/>
+<path d="M27.5 36v42a6 6 0 0 0 4 5.6" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-opacity="0.55"/>
+<path d="M18.5 33a7 7 0 0 1 3.5-11.5a9.5 9.5 0 0 1 15-6.5a10.5 10.5 0 0 1 17 .5a8.5 8.5 0 0 1 11 9.5a6 6 0 0 1-.5 9.5q-1 2-2.5 1.2v6.3a2.6 2.6 0 0 1-5.2 0v-5.2q-8 1.6-16 .6q-7-.6-13.3-2.4z" fill="url(#m-g3)"/>
+<path d="M28.6 25a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0 -2.8 0z" fill="#e6cfa3" fill-opacity="0.7"/>
+<path d="M42.9 21a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0z" fill="#e6cfa3" fill-opacity="0.7"/>
+<path d="M51.7 27a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0z" fill="#e6cfa3" fill-opacity="0.7"/>
+<path d="M37 30a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z" fill="#e6cfa3" fill-opacity="0.7"/>
+<path d="M23.1 30a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0z" fill="#e6cfa3" fill-opacity="0.7"/>
+<path d="M24 22.5a8 8 0 0 1 9-4" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.9"/>
+</g>
+<g fill="#f3efe8"><path d="M116.01 86H138.81C151.06 86 157.67 79.82 157.67 70.82C157.67 63.16 152.61 58.54 146.04 57.92V57.85C151.96 56.37 155.68 52.22 155.68 46C155.68 37.73 149.18 32.16 137.58 32.16H116.01ZM126.89 77.26V62.91H137.44C143.04 62.91 146.33 65.73 146.33 70.21C146.33 74.69 142.97 77.26 137.26 77.26ZM126.89 54.53V40.91H136.75C141.63 40.91 144.63 43.54 144.63 47.74C144.63 51.89 141.63 54.53 136.75 54.53Z"/><path d="M174.66 86.79C180.15 86.79 184.02 84.34 186.58 80V86H197.02V47.84H186.4V69.05C186.4 74.98 183.33 77.62 178.92 77.62C174.48 77.62 171.91 74.91 171.91 69.78V47.84H161.25V71.73C161.25 81.38 166.53 86.79 174.66 86.79Z"/><path d="M202.38 86H213.04V65.33C213.04 59.59 216.25 56.55 220.62 56.55C222.43 56.55 224.42 56.7 225.21 56.73V47.66C224.35 47.63 223.3 47.59 222.07 47.59C217.05 47.59 214.16 49.76 212.75 54.35H212.64V47.84H202.38Z"/></g>
+<clipPath id="w-stem"><rect x="226.03" y="30.16" width="14.14" height="57.84"/></clipPath>
+<path d="M228.03 86H239.16V67.5H249.14C261.24 67.5 268.97 60.67 268.97 49.83C268.97 38.99 261.39 32.16 249.28 32.16H228.03ZM239.16 58.18V41.48H248.56C254.45 41.48 258.1 44.7 258.1 49.83C258.1 54.96 254.45 58.18 248.56 58.18Z" fill="#f5a524"/>
+<path d="M228.03 86H239.16V67.5H249.14C261.24 67.5 268.97 60.67 268.97 49.83C268.97 38.99 261.39 32.16 249.28 32.16H228.03ZM239.16 58.18V41.48H248.56C254.45 41.48 258.1 44.7 258.1 49.83C258.1 54.96 254.45 58.18 248.56 58.18Z" fill="#f3efe8" clip-path="url(#w-stem)"/>
+<path d="M272.3 86H282.96V47.84H272.3ZM277.61 43.04C281.12 43.04 283.68 40.62 283.68 37.37C283.68 34.11 281.12 31.69 277.61 31.69C274.11 31.69 271.54 34.11 271.54 37.37C271.54 40.62 274.11 43.04 277.61 43.04Z" fill="#f5a524"/>
 </svg>

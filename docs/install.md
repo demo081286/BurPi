@@ -118,17 +118,20 @@ Each version lives in `/opt/burpi/releases/`, and `/opt/burpi/current` points at
 runs. The last three are kept. Your profile in `/etc/burpi/config.toml` and your recipes, logs and
 settings in `/var/lib/burpi` are never touched.
 
-### Going back to the previous version
+### Running an older version
 
-If a new version gives you trouble, press **Go back to …** under **Settings > Software**. It
-switches back to the newest older version that is still kept in `/opt/burpi/releases/`, so nothing
-is downloaded and it works without internet. It has the same checks as an update: BurPi refuses
-while a brew is running or an element is on, checks that the old version starts with your profile,
-and stays on the version you have now if the old one doesn't answer within 60 seconds. The newer
-version stays installed, so **Update** can bring it back later.
+BurPi has no button for going back to an older version. If you need one, download it from the
+[releases on GitHub](https://github.com/demo081286/BurPi/releases) or check out its tag with git,
+and install it by hand:
 
-The button shows up from version 0.4.0, when an older version is still on the Pi. Your recipes and settings are kept, but a setting that only the newer version knows about
-is ignored by the older one.
+```bash
+cd burpi && git fetch --tags && git checkout v0.3.0   # the version you want
+sudo ./deploy/install.sh   # keeps your /etc/burpi/config.toml
+```
+
+Your recipes and settings are kept, but a setting that only the newer version knows about is
+ignored by the older one. **Update** under **Settings > Software** brings you back to the newest
+release later.
 
 To install from a git checkout instead (for development):
 
@@ -154,3 +157,18 @@ workflow publishes `v0.3.0-beta.1` as a pre-release by itself.
 3. The workflow runs the tests, builds the Android app, creates the tag and publishes the release
    with `BurPi-vX.Y.Z.apk` attached (signing key: [docs/android.md](android.md#signing-key-maintainers)). Versions with a `-`
    suffix become pre-releases, which only the Beta channel sees.
+
+### Donations
+
+**Settings > Support BurPi**, the README and GitHub's **Sponsor** button all point to the Ko-fi
+page in `DONATE_URL` (`burpi/__init__.py`) and `.github/FUNDING.yml`. The Pi's touch screen can't
+open web pages, so there the box shows `web/donate-qr.svg`, a QR code of the same address. If the
+address changes, update all three. To make a new QR code (on any computer, not the Pi):
+
+```bash
+pip install qrcode
+python3 -c "import qrcode, qrcode.image.svg as s; print(qrcode.make('https://ko-fi.com/NAME', image_factory=s.SvgPathFillImage, border=2).to_string(encoding='unicode'))" > web/donate-qr.svg
+```
+
+Then add the address as an `<!-- https://ko-fi.com/NAME -->` comment inside the `<svg>` element of the
+file; `tests/test_support.py` checks that it matches `DONATE_URL`.
