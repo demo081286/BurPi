@@ -5,4 +5,4 @@ __version__ = "0.4.0-beta.5"
 # Where "Support BurPi" in Settings and the README send people who want to chip in for the server
 # and domain. web/donate-qr.svg encodes the same address: regenerate it when this changes
 # (see docs/install.md, "Donations").
-DONATE_URL = "https://ko-fi.com/burpi"
+DONATE_URL = "https://ko-fi.com/Demo86"
