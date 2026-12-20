@@ -95,6 +95,7 @@ export default {
   ev_update_requested: "Opdatering til {tag} startet",
   rollback_button: "Gå tilbage til {version}", rollback_confirm_title: "Gå tilbage til {version}?", rollback_confirm_text: "BurPi genstarter med den forrige version, som stadig ligger på maskinen. Intet hentes. Skærmen er væk i cirka et minut. Starter den gamle version ikke, bliver BurPi på den, du har nu.", rollback_running: "Går tilbage til {tag} …", rollback_done: "BurPi {tag} kører igen.", rollback_failed: "Kunne ikke gå tilbage til {tag}.", ev_rollback_requested: "Går tilbage til {version}",
   about: "Om BurPi", version: "Version",
+  support_title: "Støt BurPi", support_text: "BurPi er gratis og open source. Vil du hjælpe med at betale for server og domæne, er et lille bidrag på 1–10 $ meget velkomment.", support_button: "Donér", support_scan: "Scan med din telefon for at donere:",
   fault_title: "Elementerne er låst af sikkerhedshensyn", acknowledge: "Kvittér",
   fault_sensor_fault: "Ingen gyldig temperatur fra sensoren. Tjek kablet og tilslutningen.",
   fault_over_temp: "Temperaturen ({value}) er over grænsen på {limit}.",

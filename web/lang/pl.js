@@ -95,6 +95,7 @@ export default {
   ev_update_requested: "Rozpoczęto aktualizację do {tag}",
   rollback_button: "Wróć do {version}", rollback_confirm_title: "Wrócić do {version}?", rollback_confirm_text: "BurPi uruchomi się ponownie z poprzednią wersją, która nadal jest na urządzeniu. Nic nie jest pobierane. Ekran zniknie na około minutę. Jeśli stara wersja się nie uruchomi, BurPi zostanie przy obecnej.", rollback_running: "Powrót do {tag} …", rollback_done: "BurPi {tag} znów działa.", rollback_failed: "Nie udało się wrócić do {tag}.", ev_rollback_requested: "Powrót do {version}",
   about: "O BurPi", version: "Wersja",
+  support_title: "Wesprzyj BurPi", support_text: "BurPi jest darmowy i otwartoźródłowy. Jeśli chcesz pomóc opłacić serwer i domenę, mała darowizna 1–10 $ będzie bardzo mile widziana.", support_button: "Wesprzyj", support_scan: "Zeskanuj telefonem, aby wesprzeć:",
   fault_title: "Grzałki zablokowane ze względów bezpieczeństwa", acknowledge: "Potwierdź",
   fault_sensor_fault: "Brak prawidłowej temperatury z czujnika. Sprawdź przewód i połączenie.",
   fault_over_temp: "Temperatura ({value}) przekracza limit {limit}.",

@@ -95,6 +95,7 @@ export default {
   ev_update_requested: "Aktualizácia na {tag} spustená",
   rollback_button: "Vrátiť sa na {version}", rollback_confirm_title: "Vrátiť sa na {version}?", rollback_confirm_text: "BurPi sa reštartuje s predchádzajúcou verziou, ktorá je stále v zariadení. Nič sa nesťahuje. Obrazovka zmizne asi na minútu. Ak sa stará verzia nespustí, BurPi zostane pri súčasnej.", rollback_running: "Návrat na {tag} …", rollback_done: "BurPi {tag} opäť beží.", rollback_failed: "Návrat na {tag} sa nepodaril.", ev_rollback_requested: "Návrat na {version}",
   about: "O BurPi", version: "Verzia",
+  support_title: "Podporte BurPi", support_text: "BurPi je zadarmo a open source. Ak chcete pomôcť zaplatiť server a doménu, malý dar 1–10 $ nás veľmi poteší.", support_button: "Prispieť", support_scan: "Naskenujte telefónom a prispejte:",
   fault_title: "Vykurovacie telesá zamknuté z bezpečnostných dôvodov", acknowledge: "Potvrdiť",
   fault_sensor_fault: "Žiadna platná teplota zo senzora. Skontrolujte kábel a pripojenie.",
   fault_over_temp: "Teplota ({value}) je nad limitom {limit}.",

@@ -154,3 +154,18 @@ workflow publishes `v0.3.0-beta.1` as a pre-release by itself.
 3. The workflow runs the tests, builds the Android app, creates the tag and publishes the release
    with `BurPi-vX.Y.Z.apk` attached (signing key: [docs/android.md](android.md#signing-key-maintainers)). Versions with a `-`
    suffix become pre-releases, which only the Beta channel sees.
+
+### Donations
+
+**Settings > Support BurPi**, the README and GitHub's **Sponsor** button all point to the Ko-fi
+page in `DONATE_URL` (`burpi/__init__.py`) and `.github/FUNDING.yml`. The Pi's touch screen can't
+open web pages, so there the box shows `web/donate-qr.svg`, a QR code of the same address. If the
+address changes, update all three. To make a new QR code (on any computer, not the Pi):
+
+```bash
+pip install qrcode
+python3 -c "import qrcode, qrcode.image.svg as s; print(qrcode.make('https://ko-fi.com/NAME', image_factory=s.SvgPathFillImage, border=2).to_string(encoding='unicode'))" > web/donate-qr.svg
+```
+
+Then add the address as an `<!-- https://ko-fi.com/NAME -->` comment inside the `<svg>` element of the
+file; `tests/test_support.py` checks that it matches `DONATE_URL`.
