@@ -49,6 +49,16 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _send_file(self, body: bytes, filename: str, ctype: str) -> None:
+        """A download: the browser (or phone) saves it as ``filename``."""
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
     def _error(self, status: int, message: str) -> None:
         self._send_json({"error": message}, status)
 
@@ -95,7 +105,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json({"error": str(exc), "pro_required": True, "feature": exc.feature},
                             HTTPStatus.PAYMENT_REQUIRED)
         except BrewfatherError as exc:
-            self._error(HTTPStatus.BAD_REQUEST if exc.status == 400 else HTTPStatus.BAD_GATEWAY, str(exc))
+            self._error(exc.status if exc.status in (400, 404) else HTTPStatus.BAD_GATEWAY, str(exc))
         except ValueError as exc:
             self._error(HTTPStatus.BAD_REQUEST, str(exc))
         except (BrokenPipeError, ConnectionResetError):
@@ -165,6 +175,10 @@ class Handler(BaseHTTPRequestHandler):
                 raise CommandError("This recipe is being brewed right now")
             return self._send_json({"deleted": b.recipes.delete(p[1])})
 
+        if p[0] == "brews":
+            return self._brews(method, p[1:])
+        if p[0] == "usb":
+            return self._usb(method, p[1:])
         if p[0] == "brewers":
             return self._brewers(method, p[1:])
         if p[0] == "brewfather":
@@ -241,6 +255,56 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json(rt.save(self._json_body(), p[0] if p else None))
         if method == "DELETE" and len(p) == 1:
             return self._send_json(rt.delete(p[0]))
+        self._error(404, "Unknown endpoint")
+
+    def _brews(self, method: str, p: list[str]) -> None:
+        """The brew log: list, look at, download, annotate, delete and export brews."""
+        b = self.brewery
+        q = parse_qs(urlparse(self.path).query)
+        if method == "GET" and not p:
+            return self._send_json(b.brew_logs())
+        if method == "GET" and p == ["download"]:
+            # Every brew (or ?ids=a,b) in one zip.
+            ids = q.get("ids", [""])[0]
+            ids = b._export_ids([i for i in ids.split(",") if i] or None)
+            if not ids:
+                raise CommandError("There are no brews to download yet")
+            stamp = time.strftime("%Y%m%d")
+            return self._send_file(b.brew_log.zip_bytes(ids), f"burpi-brews-{stamp}.zip", "application/zip")
+        if method == "GET" and len(p) == 1:
+            return self._send_json(b.brew_log_detail(p[0]))
+        if method == "GET" and len(p) == 2 and p[1] == "download":
+            brew_id = p[0]
+            b.brew_log_detail(brew_id)  # 400 for an unknown brew
+            fmt = q.get("format", ["zip"])[0]
+            if fmt == "csv":
+                return self._send_file(b.brew_log.samples_csv(brew_id), f"burpi-{brew_id}.csv",
+                                       "text/csv; charset=utf-8")
+            if fmt == "json":
+                return self._send_file(b.brew_log.export_json(brew_id), f"burpi-{brew_id}.json",
+                                       "application/json; charset=utf-8")
+            if fmt == "txt":
+                return self._send_file(b.brew_log.summary_text(brew_id).encode("utf-8"),
+                                       f"burpi-{brew_id}.txt", "text/plain; charset=utf-8")
+            if fmt == "zip":
+                return self._send_file(b.brew_log.zip_bytes([brew_id]), f"burpi-{brew_id}.zip",
+                                       "application/zip")
+            raise CommandError("Format must be zip, csv, json or txt")
+        if method == "POST" and p == ["usb"]:
+            data = self._json_body()
+            return self._send_json(b.export_to_usb(str(data.get("device", "")), data.get("ids")))
+        if method == "POST" and len(p) == 2 and p[1] == "brewfather":
+            data = self._json_body()
+            return self._send_json(b.send_brew_log(p[0], status=data.get("status") or None))
+        if method == "POST" and len(p) == 1:
+            return self._send_json(b.update_brew_log(p[0], self._json_body()))
+        if method == "DELETE" and len(p) == 1:
+            return self._send_json({"deleted": b.delete_brew_log(p[0])})
+        self._error(404, "Unknown endpoint")
+
+    def _usb(self, method: str, p: list[str]) -> None:
+        if method == "GET" and not p:
+            return self._send_json({"drives": self.brewery.usb_drives()})
         self._error(404, "Unknown endpoint")
 
     def _network(self, method: str, p: list[str]) -> None:

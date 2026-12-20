@@ -351,6 +351,7 @@ function renderBrew(snap, k, sess) {
     $("#done-title").textContent = sess.state === "done" ? t("session_done_title") : t("session_stopped_title");
     $("#done-text").textContent = sess.recipe.name;
   }
+  $("#done-log").hidden = !snap.brew_log_id;
   renderBfDone(sess);
   if (!active) return;
 
@@ -876,6 +877,188 @@ function renderBfDone(sess) {
       const r = await api(`brewfather/batches/${encodeURIComponent(src.batch_id)}`, m);
       toast(t("bf_sent", { n: Object.keys(r.sent).length }));
     } }, t("bf_send")));
+}
+
+// ---------------------------------------------------------------- brew log
+// Every brew is logged on BurPi (the last 30 or more are kept). Look at one, add measurements and
+// notes, download it (ZIP, CSV for spreadsheets, JSON, a text summary) or copy brews to a USB stick.
+let logs = null;
+async function loadLogs() {
+  try { logs = await api("brews"); } catch { logs = null; }
+  renderLogs();
+}
+const dateTime = (ts) => (ts ? new Date(ts * 1000).toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" }) : "–");
+function resultPill(r) {
+  const cls = r.result === "done" ? "pill ok" : r.result === "running" ? "pill bf" : "pill warn";
+  return el("span", { class: cls }, t(`log_result_${r.result}`));
+}
+function renderLogs() {
+  const list = $("#log-list");
+  $("#logs-help").textContent = logs ? t("logs_help", { n: logs.keep }) : "";
+  const any = logs && logs.brews.length;
+  $("#logs-download-all").hidden = !any;
+  $("#logs-usb").disabled = !any;
+  if (!any) { list.replaceChildren(el("p", { class: "muted" }, t("logs_empty"))); return; }
+  list.replaceChildren(...logs.brews.map((r) => el("div", { class: "recipe log-card", role: "button", tabindex: "0",
+    onclick: () => openLog(r.id), onkeydown: (e) => { if (e.key === "Enter") openLog(r.id); } },
+    el("div", {}, el("div", { class: "r-name" }, r.name), el("div", { class: "muted small" }, [dateTime(r.started_at), r.brewer].filter(Boolean).join(" · "))),
+    el("div", { class: "r-meta" }, resultPill(r),
+      r.duration_s ? el("span", { class: "pill" }, duration(r.duration_s)) : null,
+      r.max_temp_c != null ? el("span", { class: "pill" }, `max ${deg(r.max_temp_c, 1)}`) : null,
+      r.faults ? el("span", { class: "pill warn" }, t("log_faults", { n: r.faults })) : null,
+      r.brewfather?.sent_at ? el("span", { class: "pill bf" }, `✓ Brewfather`) : r.batch_id ? el("span", { class: "pill bf" }, "Brewfather") : null))));
+}
+$("#logs-usb").addEventListener("click", () => openUsb(null));
+
+function drawLogChart(c, points) {
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  c.width = w * dpr; c.height = h * dpr;
+  const g = c.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (points.length < 2) return;
+  const t0 = points[0][0], t1 = points[points.length - 1][0] || 1;
+  const temps = points.flatMap((p) => [p[1], p[2]]).filter((v) => v != null);
+  let lo = Math.floor(Math.min(...temps) - 2), hi = Math.ceil(Math.max(...temps) + 2);
+  if (hi - lo < 10) { const m = (hi + lo) / 2; lo = m - 5; hi = m + 5; }
+  const padL = 34, padB = 18, padT = 8;
+  const x = (m) => padL + (w - padL - 6) * (m - t0) / Math.max(1, t1 - t0);
+  const y = (v) => padT + (h - padT - padB) * (1 - (v - lo) / (hi - lo));
+  g.font = "600 11px system-ui"; g.fillStyle = "#6f7785"; g.strokeStyle = "#232833"; g.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const v = lo + (hi - lo) * i / 4;
+    g.beginPath(); g.moveTo(padL, y(v)); g.lineTo(w, y(v)); g.stroke();
+    g.fillText(Math.round(toU(v)) + "°", 4, y(v) + 4);
+  }
+  const stepMin = Math.max(15, Math.ceil((t1 - t0) / 6 / 15) * 15);
+  const hm = (m) => `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, "0")}`;
+  for (let m = 0; m <= t1; m += stepMin) g.fillText(hm(m), Math.min(x(m) - 8, w - 30), h - 4);
+  g.fillStyle = "rgba(255,122,61,.10)";
+  const bw = Math.max(1, (w - padL) / points.length);
+  for (const p of points) if (p[3]) { const ph = (h - padT - padB) * p[3] / 100; g.fillRect(x(p[0]), h - padB - ph, bw, ph); }
+  const line = (idx, color, dash) => {
+    g.beginPath(); g.setLineDash(dash || []); g.strokeStyle = color; g.lineWidth = 2; let on = false;
+    for (const p of points) { if (p[idx] == null) { on = false; continue; } on ? g.lineTo(x(p[0]), y(p[idx])) : g.moveTo(x(p[0]), y(p[idx])); on = true; }
+    g.stroke(); g.setLineDash([]);
+  };
+  line(2, "rgba(255,255,255,.45)", [5, 5]);
+  line(1, "#f5a524");
+}
+
+const LOG_HIDDEN_EVENTS = new Set(["step_started", "session_started"]);
+function eventText(e) {
+  const key = `log_ev_${e.type}`;
+  const code = e.code && STRINGS.en[`fault_${e.code}`] ? t(`fault_${e.code}`, e) : e.code ?? "";
+  const text = t(key, { name: e.name ?? e.step ?? "", amount: e.amount ?? "", target: e.target != null ? deg(e.target, 1) : "", code });
+  return text === key ? e.type : text;
+}
+async function openLog(id) {
+  const d = await api(`brews/${encodeURIComponent(id)}`);
+  const host = $("#brewlog");
+  const s = d.summary, sync = d.sync;
+  const q = encodeURIComponent(id);
+  const m = { ...d.measurements };
+  const notes = { notes: d.notes || "" };
+  const notesInput = el("textarea", {}, notes.notes);
+  notesInput.addEventListener("input", () => { notes.notes = notesInput.value; });
+  const save = async (send) => {
+    await api(`brews/${q}`, { measurements: m, notes: notes.notes, send });
+    toast(t("saved"));
+    loadLogs();
+  };
+  const chart = el("canvas", { class: "log-chart" });
+  const steps = (d.steps || []).map((st) => el("tr", {},
+    el("td", { class: "num" }, new Date(st.started_at * 1000).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })),
+    el("td", {}, st.name),
+    el("td", { class: "num" }, st.ended_at ? duration(st.ended_at - st.started_at) : "…")));
+  const events = (d.events || []).filter((e) => !LOG_HIDDEN_EVENTS.has(e.type)).map((e) => el("tr", {},
+    el("td", { class: "num" }, new Date(e.time * 1000).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" })),
+    el("td", {}, eventText(e))));
+
+  // Brewfather: BurPi Pro sends the measurements and the batch status to the linked batch.
+  const bfParts = [el("div", { class: "eyebrow" }, t("log_bf_title"))];
+  if (!sync.batch_id) bfParts.push(el("p", { class: "muted small" }, t("log_bf_not_linked")));
+  else if (!sync.pro) bfParts.push(el("div", { class: "pro-lock" }, el("b", {}, "BurPi Pro"), " · ", t("log_bf_pro")),
+    el("div", { class: "row gap" }, el("button", { class: "btn btn-secondary", onclick: () => {
+      host.hidden = true; go("settings"); setTimeout(() => $("#pro-card")?.scrollIntoView({ behavior: "smooth" }), 100);
+    } }, t("pro_get"))));
+  else if (!sync.configured) bfParts.push(el("p", { class: "muted small" }, t("bf_setup_first")));
+  else {
+    const st = sync.state;
+    bfParts.push(el("p", { class: "muted small" }, t("log_bf_help")));
+    if (st?.sent_at) bfParts.push(el("p", { class: "small bf-ok" }, `✓ ${t("log_bf_sent", { time: dateTime(st.sent_at) })}`));
+    else if (st?.pending) bfParts.push(el("p", { class: "small bf-short" }, t("log_bf_pending")));
+    else if (st?.error) bfParts.push(el("p", { class: "small bf-short" }, st.error));
+    bfParts.push(el("button", { class: "btn btn-secondary", onclick: async () => {
+      await api(`brews/${q}`, { measurements: m, notes: notes.notes });
+      try { await api(`brews/${q}/brewfather`, {}); toast(t("log_bf_done")); } catch { /* toast shown */ }
+      openLog(id); loadLogs();
+    } }, t("log_bf_send")));
+  }
+
+  const dl = (fmt, label) => el("a", { class: "btn btn-ghost", href: `/api/brews/${q}/download?format=${fmt}`, download: "" }, label);
+  host.replaceChildren(
+    el("div", { class: "editor-head" },
+      el("button", { class: "btn btn-ghost", onclick: () => { host.hidden = true; } }, t("close")),
+      el("h2", {}, s.name),
+      s.result !== "running" ? el("button", { class: "btn btn-ghost btn-danger-text", onclick: async () => {
+        if (!(await confirmDialog(t("log_delete_title"), t("log_delete_text"), t("delete")))) return;
+        await api(`brews/${q}`, undefined, "DELETE");
+        host.hidden = true; loadLogs();
+      } }, t("delete")) : null),
+    el("div", { class: "editor-body" },
+      el("div", { class: "r-meta row gap" }, resultPill(s), el("span", { class: "pill" }, dateTime(s.started_at)),
+        s.duration_s ? el("span", { class: "pill" }, duration(s.duration_s)) : null,
+        s.brewer ? el("span", { class: "pill" }, s.brewer) : null,
+        s.faults ? el("span", { class: "pill warn" }, t("log_faults", { n: s.faults })) : null),
+      el("div", { class: "card" }, el("div", { class: "eyebrow" }, t("log_chart")), chart),
+      el("div", { class: "card" }, el("div", { class: "eyebrow" }, t("log_download")),
+        el("div", { class: "log-downloads" }, dl("zip", t("log_dl_zip")), dl("csv", t("log_dl_csv")), dl("json", "JSON"), dl("txt", t("log_dl_txt")),
+          el("button", { class: "btn btn-ghost", onclick: () => openUsb([id]) }, t("logs_usb")))),
+      el("div", { class: "card" }, el("div", { class: "eyebrow" }, t("log_measurements")),
+        el("div", { class: "bf-form" }, ...BF_MEASURE.map((k) => field(t(`bf_${k}`), bind(m, k, { inputmode: "decimal" })))),
+        field(t("notes"), notesInput),
+        el("div", { class: "row gap" }, el("button", { class: "btn btn-primary", onclick: () => save(false) }, t("save")))),
+      el("div", { class: "card" }, ...bfParts),
+      steps.length ? el("div", { class: "card" }, el("div", { class: "eyebrow" }, t("log_steps")), el("table", { class: "log-table" }, ...steps)) : null,
+      events.length ? el("div", { class: "card" }, el("div", { class: "eyebrow" }, t("log_events")), el("div", { class: "log-events" }, el("table", { class: "log-table" }, ...events))) : null));
+  host.hidden = false;
+  requestAnimationFrame(() => drawLogChart(chart, d.points || []));
+}
+$("#done-log").addEventListener("click", () => { if (S?.brew_log_id) { go("logs"); openLog(S.brew_log_id); } });
+
+// --- copy brews to a USB stick
+let usbIds = null, usbBusy = false;
+async function openUsb(ids) {
+  usbIds = ids;
+  $("#usb").hidden = false;
+  await renderUsb();
+}
+async function renderUsb() {
+  const host = $("#usb");
+  let drives = [];
+  try { drives = (await api("usb")).drives; } catch { /* toast shown */ }
+  const what = usbIds ? t("usb_what_one") : t("usb_what_all", { n: logs?.brews.length ?? "" });
+  host.replaceChildren(
+    el("div", { class: "editor-head" },
+      el("button", { class: "btn btn-ghost", onclick: () => { host.hidden = true; } }, t("close")),
+      el("h2", {}, t("usb_title")),
+      el("button", { class: "btn btn-ghost", disabled: usbBusy, onclick: renderUsb }, t("bf_refresh"))),
+    el("div", { class: "editor-body" },
+      el("p", { class: "muted" }, `${what} ${t("usb_help")}`),
+      drives.length ? el("div", { class: "ctrl" }, ...drives.map((d) => el("div", { class: "usb-row" },
+        el("div", { class: "bf-main" }, el("div", { class: "bf-name" }, d.label), el("div", { class: "muted small" }, [d.size_label, d.fstype].filter(Boolean).join(" · "))),
+        el("button", { class: "btn btn-primary", disabled: usbBusy, onclick: () => usbExport(d) }, usbBusy ? t("usb_copying") : t("usb_copy")))))
+        : el("p", { class: "notice" }, t("usb_none"))));
+}
+async function usbExport(d) {
+  usbBusy = true; renderUsb();
+  try {
+    const r = await api("brews/usb", { device: d.device, ids: usbIds || "all" });
+    showAlert("USB", t("usb_done_title", { n: r.written }), `${t("usb_done_text", { folder: r.folder })} ${r.safe_to_remove ? t("usb_safe") : t("usb_not_ejected")}${r.error ? ` (${r.error})` : ""}`);
+    $("#usb").hidden = true;
+  } catch { /* toast shown */ }
+  usbBusy = false;
+  if (!$("#usb").hidden) renderUsb();
 }
 
 // ---------------------------------------------------------------- brewers (machine profiles)
@@ -1653,6 +1836,7 @@ function go(v) {
   $$(".view").forEach((s) => { s.hidden = s.id !== `view-${v}`; });
   $$(".tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.view === v));
   if (v === "recipes") loadRecipes();
+  if (v === "logs") loadLogs();
   if (v === "settings" && !upd && !updBusy) loadUpdate();
   if (v === "settings") { loadPro(); loadBf(); loadBrewers(); }
   if (S) drawChart(S.speed);

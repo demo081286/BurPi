@@ -23,4 +23,6 @@
     <string name="channel_brewing_desc">Vises mens BurPi varmer, så varsler kommer selv om appen er i bakgrunnen.</string>
     <string name="brewing_title">BurPi jobber</string>
     <string name="brewing_text">Varsler kommer hit mens appen er i bakgrunnen.</string>
+    <string name="downloading">Laster ned %1$s …</string>
+    <string name="download_failed">Kunne ikke starte nedlastingen.</string>
 </resources>
