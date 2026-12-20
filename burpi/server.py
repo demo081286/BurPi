@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 from .access import AccessPolicy
 from .app import Brewery, CommandError
 from .brewfather.client import BrewfatherError
+from .license import ProRequired
 from .network import NetworkError
 
 log = logging.getLogger(__name__)
@@ -90,6 +91,9 @@ class Handler(BaseHTTPRequestHandler):
             self._error(HTTPStatus.BAD_REQUEST, str(exc))
         except NetworkError as exc:
             self._error(HTTPStatus.BAD_REQUEST, str(exc))
+        except ProRequired as exc:
+            self._send_json({"error": str(exc), "pro_required": True, "feature": exc.feature},
+                            HTTPStatus.PAYMENT_REQUIRED)
         except BrewfatherError as exc:
             self._error(HTTPStatus.BAD_REQUEST if exc.status == 400 else HTTPStatus.BAD_GATEWAY, str(exc))
         except ValueError as exc:
@@ -165,6 +169,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._brewers(method, p[1:])
         if p[0] == "brewfather":
             return self._brewfather(method, p[1:])
+        if p[0] == "license" and len(p) == 1:
+            return self._license(method)
         if p[0] == "network":
             return self._network(method, p[1:])
 
@@ -266,7 +272,13 @@ class Handler(BaseHTTPRequestHandler):
         if route == ("GET", ""):
             return self._send_json(bf.public_settings())
         if route == ("POST", "settings"):
-            return self._send_json(bf.configure(self._json_body()))
+            data = self._json_body()
+            # Forgetting the saved API key always works, also after a license has ended.
+            if not data.get("forget"):
+                self.brewery.license.require("brewfather")
+            return self._send_json(bf.configure(data))
+        # Everything else is BurPi Pro.
+        self.brewery.license.require("brewfather")
         if route == ("POST", "test"):
             return self._send_json(bf.test())
         if route == ("GET", "recipes") and len(p) == 1:
@@ -292,6 +304,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_json(bf.inventory_check(p[1]))
         if route == ("POST", "deduct") and len(p) == 2:
             return self._send_json(bf.deduct_inventory(p[1]))
+        self._error(404, "Unknown endpoint")
+
+    def _license(self, method: str) -> None:
+        lic = self.brewery.license
+        if method == "GET":
+            return self._send_json(lic.status())
+        if method == "POST":
+            return self._send_json(lic.activate(str(self._json_body().get("key", ""))))
+        if method == "DELETE":
+            return self._send_json(lic.remove())
         self._error(404, "Unknown endpoint")
 
     def _stream(self) -> None:

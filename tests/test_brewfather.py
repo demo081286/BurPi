@@ -235,6 +235,10 @@ def test_http_brewfather_endpoints(tmp_path, fake):
     b = Brewery(load_config(Path(__file__).resolve().parent.parent / "config" / "generic-biab.toml"),
                 simulate=True, data_dir=tmp_path)
     b.brewfather.transport = fake
+    from burpi import ed25519
+    from burpi.license import LicenseManager, make_key
+    secret = ed25519.generate_private_key()
+    b.license = LicenseManager(b.settings, public_key=ed25519.public_key(secret))
     srv = make_server(b, "127.0.0.1", 0)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     port = srv.server_address[1]
@@ -250,6 +254,16 @@ def test_http_brewfather_endpoints(tmp_path, fake):
             return e.code, json.loads(e.read())
 
     try:
+        # Brewfather is BurPi Pro: locked until a license key is added.
+        st, body = call("/api/brewfather/recipes")
+        assert st == 402 and body["pro_required"]
+        assert call("/api/brewfather/settings", {"user_id": "uid", "api_key": "key123456"})[0] == 402
+        assert call("/api/brewfather")[1]["pro"] is False
+        assert call("/api/state")[1]["pro"] is False
+        key = make_key({"v": 1, "id": "T1", "to": "Tester", "plan": "yearly", "iat": 0, "exp": None}, secret)
+        st, lic = call("/api/license", {"key": key})
+        assert st == 200 and lic["pro"] and lic["licensee"] == "Tester"
+        assert call("/api/state")[1]["pro"] is True
         st, body = call("/api/brewfather/recipes")
         assert st == 502 and "Settings" in body["error"]
         st, body = call("/api/brewfather/settings", {"user_id": "uid", "api_key": "key123456"})

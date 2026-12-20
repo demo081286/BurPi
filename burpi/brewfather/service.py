@@ -17,6 +17,7 @@ from typing import Callable
 
 from ..brew.recipe import RecipeStore, validate_recipe
 from ..config import Settings
+from ..license import ProRequired
 from .client import (BATCH_MEASUREMENTS, BATCH_STATUSES, INVENTORY_KINDS, BrewfatherClient,
                      BrewfatherError, Transport, post_stream)
 from .convert import convert_recipe
@@ -59,7 +60,8 @@ def _inventory_summary(kind: str, item: dict) -> dict:
 class BrewfatherService:
     def __init__(self, settings: Settings, recipes: RecipeStore, lang: Callable[[], str],
                  sample: Callable[[], dict | None] | None = None, simulate: bool = False,
-                 transport: Transport | None = None, device_name: str = "BurPi"):
+                 transport: Transport | None = None, device_name: str = "BurPi",
+                 pro: Callable[[], bool] | None = None):
         self.settings = settings
         self.recipes = recipes
         self.lang = lang
@@ -67,6 +69,8 @@ class BrewfatherService:
         self.simulate = simulate
         self.transport = transport
         self.device_name = device_name
+        # Brewfather is a BurPi Pro feature: nothing talks to Brewfather without a license.
+        self.pro = pro or (lambda: True)
         self.lock = threading.RLock()
         self._cache: dict[str, tuple[float, object]] = {}
         self._client: BrewfatherClient | None = None
@@ -91,6 +95,7 @@ class BrewfatherService:
         c = self.conf
         key = c["api_key"]
         return {
+            "pro": self.pro(),
             "configured": self.configured,
             "user_id": c["user_id"],
             "api_key_set": bool(key),
@@ -140,6 +145,8 @@ class BrewfatherService:
         return self.public_settings()
 
     def client(self) -> BrewfatherClient:
+        if not self.pro():
+            raise ProRequired("brewfather")
         with self.lock:
             if not self.configured:
                 raise BrewfatherError("Connect Brewfather in Settings first", 401)
@@ -366,6 +373,8 @@ class BrewfatherService:
 
     def on_session_event(self, kind: str, recipe: dict) -> None:
         """Called by the brewery (under its lock): only queue work here."""
+        if not self.pro():
+            return
         src = (recipe or {}).get("source") or {}
         if kind in ("started", "done") and src.get("batch_id") and self.conf["auto_status"] \
                 and self.configured and not self.simulate:
@@ -393,7 +402,7 @@ class BrewfatherService:
 
     def stream_tick(self, force: bool = False, now: float | None = None) -> bool:
         c = self.conf
-        if not (c["stream_enabled"] and c["stream_id"]) or self.simulate:
+        if not (c["stream_enabled"] and c["stream_id"]) or self.simulate or not self.pro():
             return False
         now = time.time() if now is None else now
         if self.stream_last and now - self.stream_last < STREAM_EVERY_S:

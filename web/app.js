@@ -623,6 +623,48 @@ async function deleteDraft() {
   loadRecipes();
 }
 
+// ---------------------------------------------------------------- BurPi Pro (license)
+let pro = null;          // from /api/license
+let proKey = "";
+async function loadPro() {
+  try { pro = await api("license"); } catch { pro = null; }
+  renderPro();
+}
+function renderPro() {
+  const host = $("#pro-body");
+  if (!pro) { host.replaceChildren(); return; }
+  const day = (s) => new Date(s * 1000).toLocaleDateString(locale());
+  const parts = [];
+  if (pro.state === "active" || pro.state === "grace") {
+    parts.push(el("p", { class: "small bf-ok" }, `✓ ${t("pro_active")}`));
+    if (pro.licensee) parts.push(el("p", { class: "small" }, t("pro_licensee", { name: pro.licensee })));
+    parts.push(el("p", { class: "muted small" }, pro.expires ? t("pro_until", { date: day(pro.expires) }) : t("pro_lifetime")));
+    if (pro.state === "grace") parts.push(el("p", { class: "small bf-short" }, t("pro_grace", { date: day(pro.expires), until: day(pro.grace_until) })));
+  } else {
+    parts.push(el("p", { class: "muted small" }, t("pro_help")));
+    if (pro.state === "expired") parts.push(el("p", { class: "small bf-short" }, t("pro_expired", { date: day(pro.expires) })));
+  }
+  if (pro.state !== "active") {
+    const input = el("textarea", { rows: 3, autocomplete: "off", spellcheck: "false", placeholder: "BURPI1-…" });
+    input.value = proKey;
+    input.addEventListener("input", () => { proKey = input.value; });
+    parts.push(field(t("pro_key"), input));
+    parts.push(el("div", { class: "row gap" },
+      el("button", { class: "btn btn-primary", onclick: async () => {
+        pro = await api("license", { key: proKey });
+        proKey = ""; toast(t("pro_active")); renderPro(); loadBf();
+      } }, t("pro_activate")),
+      el("a", { class: "btn btn-ghost", href: pro.info_url, target: "_blank", rel: "noopener" }, t("pro_get"))));
+  }
+  if (pro.state !== "none") {
+    parts.push(el("div", { class: "row gap" }, el("button", { class: "btn btn-ghost btn-danger-text", onclick: async () => {
+      if (!(await confirmDialog(t("pro_remove_title"), t("pro_remove_text"), t("pro_remove")))) return;
+      pro = await api("license", undefined, "DELETE"); renderPro(); loadBf();
+    } }, t("pro_remove"))));
+  }
+  host.replaceChildren(...parts);
+}
+
 // ---------------------------------------------------------------- Brewfather
 let bf = null;           // public settings from /api/brewfather
 let bfTab = "batches", bfRows = [], bfBusy = false, bfInvKind = "fermentables";
@@ -637,6 +679,17 @@ const bfDate = (ms) => (ms ? new Date(ms).toLocaleDateString(locale()) : "");
 function renderBfSettings() {
   const host = $("#bf-settings");
   if (!bf) { host.replaceChildren(el("p", { class: "muted small" }, t("bf_unavailable"))); return; }
+  if (!bf.pro) {
+    const parts = [el("p", { class: "muted small" }, t("bf_pro_locked")),
+      el("div", { class: "row gap" }, el("button", { class: "btn btn-secondary", onclick: () => $("#pro-card").scrollIntoView({ behavior: "smooth" }) }, t("pro_get")))];
+    // A key saved before the license ended can still be removed.
+    if (bf.configured) parts[1].append(el("button", { class: "btn btn-ghost btn-danger-text", onclick: async () => {
+      if (!(await confirmDialog(t("bf_forget_title"), t("bf_forget_text"), t("bf_forget")))) return;
+      bf = await api("brewfather/settings", { forget: true }); renderBfSettings();
+    } }, t("bf_forget")));
+    host.replaceChildren(...parts);
+    return;
+  }
   const f = { user_id: bf.user_id, api_key: "", stream_id: bf.stream_id, stream_name: bf.stream_name };
   const toggle = (key, label) => {
     const i = el("input", { type: "checkbox", checked: !!bf[key] });
@@ -677,6 +730,7 @@ function renderBfSettings() {
 
 async function openBf(tab) {
   if (!bf) await loadBf();
+  if (bf && !bf.pro) { toast(t("pro_required")); go("settings"); return; }
   if (!bf || !bf.configured) { toast(t("bf_setup_first")); go("settings"); return; }
   bfTab = tab || bfTab;
   $("#bf").hidden = false;
@@ -805,7 +859,7 @@ async function openRecipeInfo(id) {
 let bfDoneKey = "";
 function renderBfDone(sess) {
   const box = $("#done-bf");
-  const src = sess && sess.state === "done" ? sess.recipe.source : null;
+  const src = sess && sess.state === "done" && S && S.pro ? sess.recipe.source : null;
   if (!src || !src.batch_id) { box.hidden = true; bfDoneKey = ""; return; }
   const key = `${src.batch_id}:${lang}`;
   box.hidden = false;
@@ -1079,6 +1133,7 @@ function setLang(code) {
   timelineKey = "";
   $("#lang-select").value = lang;
   renderUpdate();
+  renderPro();
   renderBfSettings();
   renderBrewers();
   if (S) renderNetwork(S.network);
@@ -1599,7 +1654,7 @@ function go(v) {
   $$(".tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.view === v));
   if (v === "recipes") loadRecipes();
   if (v === "settings" && !upd && !updBusy) loadUpdate();
-  if (v === "settings") { loadBf(); loadBrewers(); }
+  if (v === "settings") { loadPro(); loadBf(); loadBrewers(); }
   if (S) drawChart(S.speed);
 }
 $$(".tabbar button").forEach((b) => b.addEventListener("click", () => go(b.dataset.view)));

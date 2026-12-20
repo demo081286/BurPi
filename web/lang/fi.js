@@ -116,6 +116,7 @@ export default {
   bf_stream_id: "Custom Stream -tunnus", bf_stream_name: "Laitteen nimi Brewfatherissa", bf_stream_on: "Lähetä lämpötila panimisen aikana",
   bf_sim_note: "Simulaattorissa Brewfatheriin ei lähetetä mitään (ei lämpötilaa, ei erän tilaa).",
   bf_stream_last: "Viimeksi lähetetty klo {time}", bf_setup_first: "Yhdistä ensin Brewfather asetuksissa",
+  pro_help: "BurPi on ilmainen. BurPi Pro avaa Brewfather-integraation ja auttaa rahoittamaan projektia. Liitä lisenssiavaimesi alle.", pro_key: "Lisenssiavain", pro_activate: "Aktivoi", pro_active: "BurPi Pro on käytössä", pro_licensee: "Lisensoitu: {name}", pro_until: "Voimassa {date} asti", pro_lifetime: "Elinikäinen lisenssi", pro_grace: "Lisenssisi päättyi {date}. Pro toimii {until} asti: lisää uusi avaimesi jatkaaksesi.", pro_expired: "BurPi Pro -lisenssisi päättyi {date}.", pro_remove: "Poista lisenssi", pro_remove_title: "Poistetaanko lisenssi?", pro_remove_text: "Pro-ominaisuudet lakkaavat toimimasta tässä BurPissa, kunnes lisäät avaimen uudelleen.", pro_get: "Hanki BurPi Pro", pro_required: "Brewfather kuuluu BurPi Prohon", bf_pro_locked: "Brewfather-integraatio (reseptit, erät, varasto ja reaaliaikainen lämpötila) kuuluu BurPi Prohon. Jo tuodut reseptit toimivat edelleen.",
   bf_imported: "Tuotiin ”{name}”", bf_tab_batches: "Erät", bf_tab_recipes: "Reseptit", bf_tab_inventory: "Varasto",
   bf_loading: "Ladataan Brewfatherista …", bf_empty: "Täällä ei ole mitään.",
   bf_inv_fermentables: "Käymiskelpoiset", bf_inv_hops: "Humalat", bf_inv_miscs: "Muut", bf_inv_yeasts: "Hiivat",

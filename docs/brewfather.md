@@ -3,6 +3,10 @@
 BurPi talks to [Brewfather](https://brewfather.app) directly. Plan the beer in Brewfather, brew it
 on BurPi, and the numbers end up back in Brewfather.
 
+> **BurPi Pro.** The Brewfather integration is part of [BurPi Pro](pro.md), the yearly
+> subscription that helps pay for the project. Without a license BurPi doesn't contact Brewfather
+> at all. Recipes you already imported stay on BurPi and keep working, and BeerXML import is free.
+
 | What | How |
 |---|---|
 | **Recipes** | Browse all your Brewfather recipes on the touch screen and import one, or tap **Sync all** to import and refresh every recipe at once. |
@@ -16,6 +20,7 @@ on BurPi, and the numbers end up back in Brewfather.
 
 ## Set up
 
+0. Add your BurPi Pro license key under **Settings → BurPi Pro** (see [pro.md](pro.md)).
 1. In Brewfather, open **Settings → API** and create an API key. Give it read and write access to
    **recipes**, **batches** and **inventory**. Copy the **user ID** and the **key**.
 2. On BurPi, open **Settings → Brewfather**, paste both and tap **Connect**.
