@@ -116,6 +116,7 @@ export default {
   bf_stream_id: "Custom Stream-ID", bf_stream_name: "Enhedsnavn i Brewfather", bf_stream_on: "Send temperaturen under brygning",
   bf_sim_note: "I simulatoren sendes intet til Brewfather (ingen temperatur, ingen batchstatus).",
   bf_stream_last: "Sidst sendt kl. {time}", bf_setup_first: "Forbind Brewfather under Indstillinger først",
+  pro_help: "BurPi er gratis. BurPi Pro låser op for Brewfather-integrationen og hjælper med at betale for projektet. Indsæt din licensnøgle nedenfor.", pro_key: "Licensnøgle", pro_activate: "Aktivér", pro_active: "BurPi Pro er aktiv", pro_licensee: "Licenseret til {name}", pro_until: "Gyldig til {date}", pro_lifetime: "Livstidslicens", pro_grace: "Din licens udløb {date}. Pro virker indtil {until}: tilføj din nye nøgle for at fortsætte.", pro_expired: "Din BurPi Pro-licens udløb {date}.", pro_remove: "Fjern licens", pro_remove_title: "Fjern licensen?", pro_remove_text: "Pro-funktionerne holder op med at virke på denne BurPi, indtil du tilføjer en nøgle igen.", pro_get: "Få BurPi Pro", pro_required: "Brewfather er en del af BurPi Pro", bf_pro_locked: "Brewfather-integrationen (opskrifter, batches, lager og live-temperatur) er en del af BurPi Pro. Opskrifter, du allerede har importeret, virker stadig.",
   bf_imported: "Importerede “{name}”", bf_tab_batches: "Batches", bf_tab_recipes: "Opskrifter", bf_tab_inventory: "Lager",
   bf_loading: "Henter fra Brewfather …", bf_empty: "Intet her.",
   bf_inv_fermentables: "Fermenterbare", bf_inv_hops: "Humle", bf_inv_miscs: "Diverse", bf_inv_yeasts: "Gær",

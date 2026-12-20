@@ -19,6 +19,7 @@ from .brew.beerxml import parse_beerxml
 from .brew.recipe import RecipeStore
 from .brew.session import Session
 from .brewfather.service import BrewfatherService
+from .license import LicenseManager
 from .config import Settings
 from .control.autotune import AutotuneError
 from .control.kettle import Kettle
@@ -117,9 +118,12 @@ class Brewery:
                 shutil.copy(p, self.recipes.folder / p.name)
 
         self.updater = Updater(config.get("update"), self.data_dir)
+        # BurPi Pro: one license per device (settings.json is shared by every brewer profile).
+        self.license = LicenseManager(self.settings)
         self.brewfather = BrewfatherService(self.settings, self.recipes, lambda: self.language,
                                             sample=self.stream_sample, simulate=simulate,
-                                            device_name=self.name)
+                                            device_name=self.name,
+                                            pro=lambda: self.license.has("brewfather"))
         # Network status for the top bar and WiFi setup. Never touched while holding self.lock:
         # joining a WiFi network can take half a minute.
         self.network = NetworkService(self.settings, simulate=simulate)
@@ -358,6 +362,7 @@ class Brewery:
                         if self.session else None),
             "faults": self.safety.snapshot(),
             "network": self.network.status(),
+            "pro": self.license.has("brewfather"),
             "events": list(self.events)[-20:],
             "sim": ({kid: {"dry": sk.dry, "disconnected": sk.sensor_disconnected,
                            "water_c": round(sk.water_c, 2)}

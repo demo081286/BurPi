@@ -70,7 +70,7 @@ CraftBeerPi showed that people want this. BurPi aims to make it feel like a fini
 | ✅ | PID autotune per brewer (relay test, Tyreus-Luyben PI values saved automatically) |
 | ✅ | Time-proportional SSR control, multiple elements per kettle |
 | ✅ | Pump pauses during rests (like the original Braumeister controller) |
-| ✅ | [Brewfather](docs/brewfather.md): recipes, batches, measurements, batch status, inventory and live temperature |
+| ✅ | [Brewfather](docs/brewfather.md) ([BurPi Pro](docs/pro.md)): recipes, batches, measurements, batch status, inventory and live temperature |
 | ✅ | BeerXML import (BeerSmith, Brewer's Friend, …) and an on-screen recipe editor |
 | ✅ | Live UI over Server-Sent Events in 13 languages (English, Norwegian, Swedish, Danish, Finnish, Icelandic, German, French, Spanish, Portuguese, Polish, Czech, Slovak) |
 | ✅ | Session recovery after restart, CSV logs of every brew |
@@ -180,7 +180,8 @@ Everything the UI does goes through a small JSON API, so other tools can use it 
 | `POST /api/faults/ack` | acknowledge safety faults |
 | `GET/POST/DELETE /api/recipes[/<id>]` | list, read, save, delete |
 | `POST /api/recipes/import` | BeerXML in the request body |
-| `/api/brewfather/...` | Brewfather sync, see [docs/brewfather.md](docs/brewfather.md#api) |
+| `/api/brewfather/...` | Brewfather sync (BurPi Pro, else `402`), see [docs/brewfather.md](docs/brewfather.md#api) |
+| `GET/POST/DELETE /api/license` | BurPi Pro license status, add a key (`{"key": "BURPI1-…"}`), remove it |
 
 ## Development
 

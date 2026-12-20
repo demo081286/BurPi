@@ -116,6 +116,7 @@ export default {
   bf_stream_id: "ID Custom Stream", bf_stream_name: "Název zařízení v Brewfather", bf_stream_on: "Posílat teplotu během vaření",
   bf_sim_note: "V simulátoru se do Brewfather nic neposílá (žádná teplota, žádný stav várky).",
   bf_stream_last: "Naposledy odesláno v {time}", bf_setup_first: "Nejprve připojte Brewfather v Nastavení",
+  pro_help: "BurPi je zdarma. BurPi Pro odemyká integraci s Brewfatherem a pomáhá financovat projekt. Vložte níže svůj licenční klíč.", pro_key: "Licenční klíč", pro_activate: "Aktivovat", pro_active: "BurPi Pro je aktivní", pro_licensee: "Licencováno pro {name}", pro_until: "Platí do {date}", pro_lifetime: "Doživotní licence", pro_grace: "Vaše licence skončila {date}. Pro funguje do {until}: pro pokračování přidejte nový klíč.", pro_expired: "Vaše licence BurPi Pro skončila {date}.", pro_remove: "Odebrat licenci", pro_remove_title: "Odebrat licenci?", pro_remove_text: "Funkce Pro přestanou na tomto BurPi fungovat, dokud znovu nepřidáte klíč.", pro_get: "Získat BurPi Pro", pro_required: "Brewfather je součástí BurPi Pro", bf_pro_locked: "Integrace s Brewfatherem (recepty, várky, sklad a živá teplota) je součástí BurPi Pro. Již importované recepty fungují dál.",
   bf_imported: "Importováno „{name}“", bf_tab_batches: "Várky", bf_tab_recipes: "Recepty", bf_tab_inventory: "Sklad",
   bf_loading: "Načítám z Brewfather …", bf_empty: "Nic tu není.",
   bf_inv_fermentables: "Zkvasitelné", bf_inv_hops: "Chmel", bf_inv_miscs: "Ostatní", bf_inv_yeasts: "Kvasnice",

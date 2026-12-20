@@ -116,6 +116,7 @@ export default {
   bf_stream_id: "Custom Stream-auðkenni", bf_stream_name: "Heiti tækis í Brewfather", bf_stream_on: "Senda hitann meðan bruggað er",
   bf_sim_note: "Í herminum er ekkert sent til Brewfather (enginn hiti, engin staða lögunar).",
   bf_stream_last: "Síðast sent kl. {time}", bf_setup_first: "Tengdu Brewfather fyrst í Stillingum",
+  pro_help: "BurPi er ókeypis. BurPi Pro opnar Brewfather-tenginguna og hjálpar til við að fjármagna verkefnið. Límdu leyfislykilinn þinn hér fyrir neðan.", pro_key: "Leyfislykill", pro_activate: "Virkja", pro_active: "BurPi Pro er virkt", pro_licensee: "Leyfi skráð á {name}", pro_until: "Gildir til {date}", pro_lifetime: "Ævileyfi", pro_grace: "Leyfið þitt rann út {date}. Pro virkar til {until}: bættu nýja lyklinum við til að halda áfram.", pro_expired: "BurPi Pro-leyfið þitt rann út {date}.", pro_remove: "Fjarlægja leyfi", pro_remove_title: "Fjarlægja leyfið?", pro_remove_text: "Pro-eiginleikar hætta að virka á þessum BurPi þar til þú bætir lykli við aftur.", pro_get: "Fá BurPi Pro", pro_required: "Brewfather er hluti af BurPi Pro", bf_pro_locked: "Brewfather-tengingin (uppskriftir, lagnir, birgðir og hitastig í rauntíma) er hluti af BurPi Pro. Uppskriftir sem þú hefur þegar flutt inn virka áfram.",
   bf_imported: "Flutti inn „{name}“", bf_tab_batches: "Laganir", bf_tab_recipes: "Uppskriftir", bf_tab_inventory: "Birgðir",
   bf_loading: "Hleður úr Brewfather …", bf_empty: "Ekkert hér.",
   bf_inv_fermentables: "Gerjanlegt", bf_inv_hops: "Humlar", bf_inv_miscs: "Annað", bf_inv_yeasts: "Ger",

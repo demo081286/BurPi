@@ -145,6 +145,7 @@ a.support-link { text-decoration: none; align-self: flex-start; }
 
 /* --- Buttons ------------------------------------------------------------- */
 .btn { min-height: var(--tap); padding: 0 22px; border-radius: 14px; border: 1px solid transparent; background: var(--surface-2); font-weight: 700; font-size: 17px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform .08s ease, background .2s; }
+a.btn { color: inherit; text-decoration: none; }
 .btn:active { transform: scale(.97); }
 .btn-primary { background: var(--amber); color: #241600; }
 .btn-secondary { background: var(--surface-3); }
