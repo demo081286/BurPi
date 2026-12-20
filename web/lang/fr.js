@@ -93,7 +93,6 @@ export default {
   update_running: "Mise à jour vers {tag} …", update_done: "BurPi {tag} est en marche.",
   update_failed: "La mise à jour vers {tag} a échoué.", update_rolled_back: "{tag} n'a pas démarré. BurPi est revenu à la version précédente.",
   ev_update_requested: "Mise à jour vers {tag} lancée",
-  rollback_button: "Revenir à {version}", rollback_confirm_title: "Revenir à {version} ?", rollback_confirm_text: "BurPi redémarre avec la version précédente, toujours présente sur l’appareil. Rien n’est téléchargé. L’écran disparaît environ une minute. Si l’ancienne version ne démarre pas, BurPi garde la version actuelle.", rollback_running: "Retour à {tag} …", rollback_done: "BurPi {tag} fonctionne de nouveau.", rollback_failed: "Impossible de revenir à {tag}.", ev_rollback_requested: "Retour à {version}",
   about: "À propos de BurPi", version: "Version",
   support_title: "Soutenir BurPi", support_text: "BurPi est gratuit et open source. Si vous voulez aider à payer le serveur et le domaine, un petit don de 1 à 10 $ est le bienvenu.", support_button: "Faire un don", support_scan: "Scannez avec votre téléphone pour faire un don :",
   fault_title: "Résistances verrouillées par sécurité", acknowledge: "Acquitter",

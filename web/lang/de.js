@@ -93,7 +93,6 @@ export default {
   update_running: "Aktualisiere auf {tag} …", update_done: "BurPi {tag} läuft.",
   update_failed: "Update auf {tag} fehlgeschlagen.", update_rolled_back: "{tag} ist nicht gestartet. BurPi ist zur vorherigen Version zurückgekehrt.",
   ev_update_requested: "Update auf {tag} gestartet",
-  rollback_button: "Zurück zu {version}", rollback_confirm_title: "Zurück zu {version}?", rollback_confirm_text: "BurPi startet mit der vorherigen Version neu, die noch auf dem Gerät liegt. Es wird nichts heruntergeladen. Der Bildschirm ist etwa eine Minute weg. Startet die alte Version nicht, bleibt BurPi bei der jetzigen.", rollback_running: "Zurück zu {tag} …", rollback_done: "BurPi {tag} läuft wieder.", rollback_failed: "Zurück zu {tag} hat nicht geklappt.", ev_rollback_requested: "Zurück zu {version}",
   about: "Über BurPi", version: "Version",
   support_title: "BurPi unterstützen", support_text: "BurPi ist kostenlos und Open Source. Wenn du helfen möchtest, Server und Domain zu bezahlen, freuen wir uns über eine kleine Spende von 1–10 $.", support_button: "Spenden", support_scan: "Mit dem Handy scannen, um zu spenden:",
   fault_title: "Heizelemente aus Sicherheitsgründen gesperrt", acknowledge: "Bestätigen",

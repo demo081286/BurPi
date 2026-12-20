@@ -41,8 +41,8 @@ p { margin: 0; line-height: 1.45; }
 /* --- Top bar ------------------------------------------------------------ */
 .topbar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--bg); }
 .brand { display: flex; align-items: center; gap: 8px; }
-.logo { width: 30px; height: 30px; }
-.brand-name { font-weight: 800; font-size: 20px; letter-spacing: -.03em; }
+.logo { width: 30px; height: 32px; }
+.brand-name { height: 21px; width: auto; display: block; }
 .badge { font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 99px; background: var(--amber-soft); color: var(--amber); }
 .top-title { font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
 .top-right { display: flex; align-items: center; gap: 14px; }

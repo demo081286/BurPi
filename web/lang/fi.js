@@ -93,7 +93,6 @@ export default {
   update_running: "Päivitetään versioon {tag} …", update_done: "BurPi {tag} on käynnissä.",
   update_failed: "Päivitys versioon {tag} epäonnistui.", update_rolled_back: "{tag} ei käynnistynyt. BurPi palasi edelliseen versioon.",
   ev_update_requested: "Päivitys versioon {tag} aloitettu",
-  rollback_button: "Palaa versioon {version}", rollback_confirm_title: "Palataanko versioon {version}?", rollback_confirm_text: "BurPi käynnistyy uudelleen edellisellä versiolla, joka on yhä laitteessa. Mitään ei ladata. Näyttö on pimeänä noin minuutin. Jos vanha versio ei käynnisty, BurPi jää nykyiseen versioon.", rollback_running: "Palataan versioon {tag} …", rollback_done: "BurPi {tag} on taas käynnissä.", rollback_failed: "Versioon {tag} palaaminen epäonnistui.", ev_rollback_requested: "Palataan versioon {version}",
   about: "Tietoja BurPista", version: "Versio",
   support_title: "Tue BurPia", support_text: "BurPi on ilmainen ja avointa lähdekoodia. Jos haluat auttaa palvelimen ja verkkotunnuksen kuluissa, pieni 1–10 $ lahjoitus on erittäin tervetullut.", support_button: "Lahjoita", support_scan: "Skannaa puhelimella lahjoittaaksesi:",
   fault_title: "Vastukset lukittu turvallisuussyistä", acknowledge: "Kuittaa",
