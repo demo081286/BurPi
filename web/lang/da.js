@@ -94,6 +94,7 @@ export default {
   update_failed: "Opdatering til {tag} mislykkedes.", update_rolled_back: "{tag} startede ikke. BurPi gik tilbage til den forrige version.",
   ev_update_requested: "Opdatering til {tag} startet",
   about: "Om BurPi", version: "Version",
+  support_title: "Støt BurPi", support_text: "BurPi er gratis og open source. Vil du hjælpe med at betale for server og domæne, er et lille bidrag på 1–10 $ meget velkomment.", support_button: "Donér", support_scan: "Scan med din telefon for at donere:",
   fault_title: "Elementerne er låst af sikkerhedshensyn", acknowledge: "Kvittér",
   fault_sensor_fault: "Ingen gyldig temperatur fra sensoren. Tjek kablet og tilslutningen.",
   fault_over_temp: "Temperaturen ({value}) er over grænsen på {limit}.",

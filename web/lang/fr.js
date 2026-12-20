@@ -94,6 +94,7 @@ export default {
   update_failed: "La mise à jour vers {tag} a échoué.", update_rolled_back: "{tag} n'a pas démarré. BurPi est revenu à la version précédente.",
   ev_update_requested: "Mise à jour vers {tag} lancée",
   about: "À propos de BurPi", version: "Version",
+  support_title: "Soutenir BurPi", support_text: "BurPi est gratuit et open source. Si vous voulez aider à payer le serveur et le domaine, un petit don de 1 à 10 $ est le bienvenu.", support_button: "Faire un don", support_scan: "Scannez avec votre téléphone pour faire un don :",
   fault_title: "Résistances verrouillées par sécurité", acknowledge: "Acquitter",
   fault_sensor_fault: "Aucune température valide de la sonde. Vérifiez le câble et le branchement.",
   fault_over_temp: "La température ({value}) dépasse la limite de {limit}.",

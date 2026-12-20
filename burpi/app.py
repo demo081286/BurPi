@@ -14,7 +14,7 @@ import time
 from collections import deque
 from pathlib import Path
 
-from . import __version__
+from . import DONATE_URL, __version__
 from .brew.beerxml import parse_beerxml
 from .brew.recipe import RecipeStore
 from .brew.session import Session
@@ -337,6 +337,7 @@ class Brewery:
         kettle_pumps = {p.id for k in self.kettles.values() for p in k.pumps}
         return {
             "version": __version__,
+            "donate_url": DONATE_URL,
             "seq": self.seq,
             "name": self.name,
             "brewer": self.brewer_id,

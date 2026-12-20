@@ -94,6 +94,7 @@ export default {
   update_failed: "A atualização para {tag} falhou.", update_rolled_back: "{tag} não arrancou. O BurPi voltou à versão anterior.",
   ev_update_requested: "Atualização para {tag} iniciada",
   about: "Sobre o BurPi", version: "Versão",
+  support_title: "Apoie o BurPi", support_text: "O BurPi é gratuito e de código aberto. Se quiser ajudar a pagar o servidor e o domínio, uma pequena doação de 1–10 $ é muito bem-vinda.", support_button: "Doar", support_scan: "Leia com o telemóvel para doar:",
   fault_title: "Resistências bloqueadas por segurança", acknowledge: "Confirmar",
   fault_sensor_fault: "Sem temperatura válida do sensor. Verifique o cabo e a ligação.",
   fault_over_temp: "A temperatura ({value}) está acima do limite de {limit}.",

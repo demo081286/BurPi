@@ -94,6 +94,7 @@ export default {
   update_failed: "Aktualizacja do {tag} nie powiodła się.", update_rolled_back: "{tag} nie uruchomił się. BurPi wrócił do poprzedniej wersji.",
   ev_update_requested: "Rozpoczęto aktualizację do {tag}",
   about: "O BurPi", version: "Wersja",
+  support_title: "Wesprzyj BurPi", support_text: "BurPi jest darmowy i otwartoźródłowy. Jeśli chcesz pomóc opłacić serwer i domenę, mała darowizna 1–10 $ będzie bardzo mile widziana.", support_button: "Wesprzyj", support_scan: "Zeskanuj telefonem, aby wesprzeć:",
   fault_title: "Grzałki zablokowane ze względów bezpieczeństwa", acknowledge: "Potwierdź",
   fault_sensor_fault: "Brak prawidłowej temperatury z czujnika. Sprawdź przewód i połączenie.",
   fault_over_temp: "Temperatura ({value}) przekracza limit {limit}.",

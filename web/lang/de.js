@@ -94,6 +94,7 @@ export default {
   update_failed: "Update auf {tag} fehlgeschlagen.", update_rolled_back: "{tag} ist nicht gestartet. BurPi ist zur vorherigen Version zurückgekehrt.",
   ev_update_requested: "Update auf {tag} gestartet",
   about: "Über BurPi", version: "Version",
+  support_title: "BurPi unterstützen", support_text: "BurPi ist kostenlos und Open Source. Wenn du helfen möchtest, Server und Domain zu bezahlen, freuen wir uns über eine kleine Spende von 1–10 $.", support_button: "Spenden", support_scan: "Mit dem Handy scannen, um zu spenden:",
   fault_title: "Heizelemente aus Sicherheitsgründen gesperrt", acknowledge: "Bestätigen",
   fault_sensor_fault: "Keine gültige Temperatur vom Sensor. Prüfe Kabel und Anschluss.",
   fault_over_temp: "Die Temperatur ({value}) liegt über dem Grenzwert von {limit}.",

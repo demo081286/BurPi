@@ -94,6 +94,7 @@ export default {
   update_failed: "Uppfærsla í {tag} mistókst.", update_rolled_back: "{tag} fór ekki í gang. BurPi sneri aftur í fyrri útgáfu.",
   ev_update_requested: "Uppfærsla í {tag} hafin",
   about: "Um BurPi", version: "Útgáfa",
+  support_title: "Styrktu BurPi", support_text: "BurPi er ókeypis og opinn hugbúnaður. Ef þú vilt hjálpa til við að borga fyrir netþjón og lén er lítið framlag upp á 1–10 $ vel þegið.", support_button: "Styrkja", support_scan: "Skannaðu með símanum til að styrkja:",
   fault_title: "Hitaelement læst af öryggisástæðum", acknowledge: "Staðfesta",
   fault_sensor_fault: "Enginn gildur hiti frá skynjaranum. Athugaðu snúruna og tenginguna.",
   fault_over_temp: "Hitinn ({value}) er yfir mörkunum {limit}.",

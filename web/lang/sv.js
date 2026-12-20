@@ -94,6 +94,7 @@ export default {
   update_failed: "Uppdateringen till {tag} misslyckades.", update_rolled_back: "{tag} startade inte. BurPi gick tillbaka till föregående version.",
   ev_update_requested: "Uppdatering till {tag} startad",
   about: "Om BurPi", version: "Version",
+  support_title: "Stöd BurPi", support_text: "BurPi är gratis och öppen källkod. Vill du hjälpa till att betala för server och domän är ett litet bidrag på 1–10 $ mycket välkommet.", support_button: "Donera", support_scan: "Skanna med mobilen för att donera:",
   fault_title: "Elementen är låsta av säkerhetsskäl", acknowledge: "Kvittera",
   fault_sensor_fault: "Ingen giltig temperatur från sensorn. Kontrollera kabeln och anslutningen.",
   fault_over_temp: "Temperaturen ({value}) är över gränsen på {limit}.",

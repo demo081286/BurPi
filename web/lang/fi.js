@@ -94,6 +94,7 @@ export default {
   update_failed: "Päivitys versioon {tag} epäonnistui.", update_rolled_back: "{tag} ei käynnistynyt. BurPi palasi edelliseen versioon.",
   ev_update_requested: "Päivitys versioon {tag} aloitettu",
   about: "Tietoja BurPista", version: "Versio",
+  support_title: "Tue BurPia", support_text: "BurPi on ilmainen ja avointa lähdekoodia. Jos haluat auttaa palvelimen ja verkkotunnuksen kuluissa, pieni 1–10 $ lahjoitus on erittäin tervetullut.", support_button: "Lahjoita", support_scan: "Skannaa puhelimella lahjoittaaksesi:",
   fault_title: "Vastukset lukittu turvallisuussyistä", acknowledge: "Kuittaa",
   fault_sensor_fault: "Anturilta ei saada kelvollista lämpötilaa. Tarkista kaapeli ja liitäntä.",
   fault_over_temp: "Lämpötila ({value}) ylittää rajan {limit}.",

@@ -1008,11 +1008,28 @@ async function saveBrewer() {
 }
 
 // ---------------------------------------------------------------- settings
+// The touch screen on the Pi runs a kiosk browser that can't open other web pages, so there the
+// donation page is a QR code to scan with a phone. Elsewhere it is a plain link.
+const onKiosk = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+let supportUrl = null;
+function renderSupport(url) {
+  $("#support-card").hidden = !url;
+  if (!url || url === supportUrl) return;
+  supportUrl = url;
+  const shown = url.replace(/^https?:\/\//, "");
+  $("#support-body").replaceChildren(onKiosk
+    ? el("div", { class: "support-qr" },
+      el("img", { src: "donate-qr.svg", alt: "", width: 140, height: 140 }),
+      el("p", { class: "small" }, el("span", { "data-t": "support_scan" }, t("support_scan")), el("br"), el("b", {}, shown)))
+    : el("a", { class: "btn btn-primary support-link", href: url, target: "_blank", rel: "noopener" },
+      el("span", { "data-t": "support_button" }, t("support_button")), ` · ${shown}`));
+}
 let settingsKey = "";
 function renderSettings(snap) {
   $("#lang-select").value = lang;
   $$("#unit-seg button").forEach((b) => b.classList.toggle("on", b.dataset.unit === unit));
   $("#version").textContent = snap.version;
+  renderSupport(snap.donate_url);
   const key = `${lang}:${unit}:${snap.kettles.map((k) => `${k.pid.kp},${k.pid.ki},${k.pid.kd}`).join()}:${!!snap.sim}`;
   if (key !== settingsKey) {
     settingsKey = key;

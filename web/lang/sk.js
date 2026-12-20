@@ -94,6 +94,7 @@ export default {
   update_failed: "Aktualizácia na {tag} zlyhala.", update_rolled_back: "{tag} nenabehla. BurPi sa vrátil k predchádzajúcej verzii.",
   ev_update_requested: "Aktualizácia na {tag} spustená",
   about: "O BurPi", version: "Verzia",
+  support_title: "Podporte BurPi", support_text: "BurPi je zadarmo a open source. Ak chcete pomôcť zaplatiť server a doménu, malý dar 1–10 $ nás veľmi poteší.", support_button: "Prispieť", support_scan: "Naskenujte telefónom a prispejte:",
   fault_title: "Vykurovacie telesá zamknuté z bezpečnostných dôvodov", acknowledge: "Potvrdiť",
   fault_sensor_fault: "Žiadna platná teplota zo senzora. Skontrolujte kábel a pripojenie.",
   fault_over_temp: "Teplota ({value}) je nad limitom {limit}.",
