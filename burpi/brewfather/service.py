@@ -26,6 +26,7 @@ log = logging.getLogger(__name__)
 
 CACHE_S = 300
 STREAM_EVERY_S = 15 * 60 + 5  # Brewfather ignores readings sent more often than every 15 min
+LOG_RETRY_S = 10 * 60  # a brew log that couldn't be sent (no internet) is tried again this often
 LIST_STATUSES = ("Planning", "Brewing", "Fermenting", "Conditioning")
 DEFAULTS = {"user_id": "", "api_key": "", "stream_id": "", "stream_enabled": False,
             "stream_name": "", "auto_status": True}
@@ -80,6 +81,9 @@ class BrewfatherService:
         self._jobs: queue.Queue = queue.Queue()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        # Brew log sync (BurPi Pro, like all of Brewfather). Set by the brewery.
+        self.brew_log = None
+        self._next_log_retry = 0.0
 
     # --- settings -----------------------------------------------------------
     @property
@@ -360,6 +364,68 @@ class BrewfatherService:
                 self._cache.pop(f"inv:{kind}", None)
         return {"deducted": done, "not_in_inventory": skipped}
 
+    # --- brew log sync (BurPi Pro) --------------------------------------------
+    # Brewfather's API takes a batch's status and measured values, but no notes, files or
+    # temperature curves (the curve goes live to the Custom Stream while brewing). So a brew log
+    # becomes: the measurements the brewer typed in, plus the batch status.
+    def log_sync_info(self, meta: dict) -> dict:
+        src = (meta.get("recipe") or {}).get("source") or {}
+        batch_id = src.get("batch_id") if src.get("type") == "brewfather" else None
+        return {"pro": bool(self.pro()), "configured": self.configured, "batch_id": batch_id,
+                "state": meta.get("brewfather")}
+
+    def send_brew_log(self, brew_id: str, status: str | None = None, auto: bool = False) -> dict:
+        """Send a logged brew's measurements (and a status) to its Brewfather batch."""
+        if self.brew_log is None:
+            raise BrewfatherError("The brew log isn't available", 400)
+        if not self.pro():
+            raise ProRequired("brewfather")
+        meta = self.brew_log.get(brew_id)
+        if meta is None:
+            raise BrewfatherError("Unknown brew", 404)
+        info = self.log_sync_info(meta)
+        if not info["batch_id"]:
+            raise BrewfatherError("This brew isn't linked to a Brewfather batch. Import the batch "
+                                  "from Brewfather and brew that.", 400)
+        if self.simulate and auto:
+            return {"ok": False, "skipped": "simulator"}
+        if status is None and meta.get("result") == "done" and self.conf["auto_status"]:
+            status = "Fermenting"
+        data = {**(meta.get("measurements") or {}), **({"status": status} if status else {})}
+        if not data:
+            if auto:
+                return {"ok": False, "skipped": "nothing to send"}
+            raise BrewfatherError("Nothing to send yet: add the measurements first", 400)
+        state = {"batch_id": info["batch_id"], "sent_at": None, "fields": [], "error": "",
+                 "pending": False, "tried_at": time.time()}
+        try:
+            result = self.update_batch(info["batch_id"], data)
+        except BrewfatherError as exc:
+            # Network trouble (status 0) or Brewfather down: try again later on our own.
+            state.update(error=str(exc), pending=exc.status == 0 or exc.status >= 500,
+                         fields=sorted(data), status=status)
+            self.brew_log.set_brewfather(brew_id, state)
+            raise
+        state.update(sent_at=time.time(), fields=sorted(result["sent"]), status=status)
+        self.brew_log.set_brewfather(brew_id, state)
+        return {"ok": True, **state}
+
+    def queue_brew_log(self, brew_id: str) -> None:
+        """Send a brew log in the background, if Pro is on and the brew has a linked batch."""
+        if self.pro() and self.configured and not self.simulate:
+            self._jobs.put(("brewlog", brew_id))
+
+    def _retry_brew_logs(self, now: float) -> None:
+        if now < self._next_log_retry or self.brew_log is None or not self.pro() or not self.configured:
+            return
+        self._next_log_retry = now + LOG_RETRY_S
+        for row in self.brew_log.list()[:10]:
+            if (row.get("brewfather") or {}).get("pending"):
+                try:
+                    self.send_brew_log(row["id"], status=row["brewfather"].get("status"), auto=True)
+                except BrewfatherError as exc:
+                    log.info("Brewfather: brew log %s still not sent: %s", row["id"], exc)
+
     # --- automatic work (background thread) ----------------------------------
     def start(self) -> None:
         self._thread = threading.Thread(target=self._worker, name="brewfather", daemon=True)
@@ -392,11 +458,15 @@ class BrewfatherService:
             if job is None:
                 break
             try:
-                if job[0] == "status":
+                if job[0] == "brewlog":
+                    self.send_brew_log(job[1], auto=True)
+                    log.info("Brewfather: brew log %s sent", job[1])
+                elif job[0] == "status":
                     self.update_batch(job[1], {"status": job[2]})
                     log.info("Brewfather batch %s set to %s", job[1], job[2])
                 elif job[0] in ("stream", "stream_now"):
                     self.stream_tick(force=job[0] == "stream_now")
+                    self._retry_brew_logs(time.time())
             except Exception as exc:  # never let the worker die
                 log.warning("Brewfather: %s", exc)
 

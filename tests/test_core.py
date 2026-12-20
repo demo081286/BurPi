@@ -73,7 +73,9 @@ def test_full_brew_day(brewery):
     assert s.state == "done"
     assert brewery.main_kettle.output == 0
     assert not any(p.is_on for p in brewery.main_kettle.pumps)
-    assert list((brewery.data_dir / "logs").glob("*.csv"))
+    logs = brewery.brew_log.list()
+    assert len(logs) == 1 and logs[0]["result"] == "done"
+    assert (brewery.data_dir / "brews" / logs[0]["id"] / "samples.csv").exists()
 
 
 def test_pause_then_manual_control_wins(brewery):

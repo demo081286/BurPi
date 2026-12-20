@@ -47,6 +47,8 @@ UNITS = ("burpi.service", "burpi-update.service", "burpi-update.path")
 SYSTEMD_DIR = Path("/etc/systemd/system")
 # Lets the service manage WiFi through NetworkManager (Settings > Network).
 POLKIT_RULE = ("burpi-network.rules", Path("/etc/polkit-1/rules.d/50-burpi-network.rules"))
+# Brew log > Copy to USB (mount through udisks2).
+USB_POLKIT_RULE = ("burpi-usb.rules", Path("/etc/polkit-1/rules.d/50-burpi-usb.rules"))
 # mDNS announcement for the Android app; only installed where avahi-daemon is present.
 AVAHI_SERVICE = ("burpi.avahi-service", Path("/etc/avahi/services/burpi.service"))
 
@@ -140,10 +142,11 @@ def install_units(release: Path) -> None:
         if src.is_file() and (not dst.exists() or src.read_bytes() != dst.read_bytes()):
             shutil.copyfile(src, dst)
             changed = True
-    rule_src, rule_dst = release / "deploy" / POLKIT_RULE[0], POLKIT_RULE[1]
-    if rule_src.is_file() and rule_dst.parent.is_dir():
-        if not rule_dst.exists() or rule_src.read_bytes() != rule_dst.read_bytes():
-            shutil.copyfile(rule_src, rule_dst)
+    for rule in (POLKIT_RULE, USB_POLKIT_RULE):
+        rule_src, rule_dst = release / "deploy" / rule[0], rule[1]
+        if rule_src.is_file() and rule_dst.parent.is_dir():
+            if not rule_dst.exists() or rule_src.read_bytes() != rule_dst.read_bytes():
+                shutil.copyfile(rule_src, rule_dst)
     kiosk = release / "deploy" / "kiosk.sh"
     if kiosk.is_file():
         shutil.copyfile(kiosk, release.parent.parent / "kiosk.sh")

@@ -73,7 +73,8 @@ CraftBeerPi showed that people want this. BurPi aims to make it feel like a fini
 | ✅ | [Brewfather](docs/brewfather.md) ([BurPi Pro](docs/pro.md)): recipes, batches, measurements, batch status, inventory and live temperature |
 | ✅ | BeerXML import (BeerSmith, Brewer's Friend, …) and an on-screen recipe editor |
 | ✅ | Live UI over Server-Sent Events in 13 languages (English, Norwegian, Swedish, Danish, Finnish, Icelandic, German, French, Spanish, Portuguese, Polish, Czech, Slovak) |
-| ✅ | Session recovery after restart, CSV logs of every brew |
+| ✅ | Session recovery after restart |
+| ✅ | [Brew log](docs/brew-log.md): every brew recorded (temperatures, steps, alerts, faults, measurements), the last 30 kept on the Pi, download to phone/PC or copy to a USB stick |
 | ✅ | Kettle temperature and network status in the top bar, WiFi setup and Ethernet/WiFi priority on the touch screen |
 | ✅ | API limited to the local network, one-tap updates from GitHub Releases with automatic rollback |
 | ✅ | Drivers: MAX31865 (PT100/PT1000), DS18B20, NTC thermistors (ADS1115), GPIO relays/SSRs, simulator |
@@ -180,6 +181,7 @@ Everything the UI does goes through a small JSON API, so other tools can use it 
 | `POST /api/faults/ack` | acknowledge safety faults |
 | `GET/POST/DELETE /api/recipes[/<id>]` | list, read, save, delete |
 | `POST /api/recipes/import` | BeerXML in the request body |
+| `/api/brews/...` | the brew log: list, details, downloads, USB export, see [docs/brew-log.md](docs/brew-log.md#api) |
 | `/api/brewfather/...` | Brewfather sync (BurPi Pro, else `402`), see [docs/brewfather.md](docs/brewfather.md#api) |
 | `GET/POST/DELETE /api/license` | BurPi Pro license status, add a key (`{"key": "BURPI1-…"}`), remove it |
 

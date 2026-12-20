@@ -24,4 +24,6 @@
     <string name="channel_brewing_desc">Shown while BurPi heats, so alerts keep coming when the app is in the background.</string>
     <string name="brewing_title">BurPi is working</string>
     <string name="brewing_text">Alerts come here while the app is in the background.</string>
+    <string name="downloading">Downloading %1$s…</string>
+    <string name="download_failed">Could not start the download.</string>
 </resources>

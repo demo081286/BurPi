@@ -162,6 +162,7 @@ def install(tmp_path, monkeypatch):
     monkeypatch.setattr(update_apply, "_get", lambda url, **kw: make_tarball())
     monkeypatch.setattr(update_apply, "SYSTEMD_DIR", tmp_path / "systemd")
     monkeypatch.setattr(update_apply, "POLKIT_RULE", ("burpi-network.rules", tmp_path / "polkit" / "50-burpi.rules"))
+    monkeypatch.setattr(update_apply, "USB_POLKIT_RULE", ("burpi-usb.rules", tmp_path / "polkit" / "50-burpi-usb.rules"))
     monkeypatch.setattr(update_apply, "AVAHI_SERVICE", ("burpi.avahi-service", tmp_path / "avahi" / "burpi.service"))
     monkeypatch.setattr(update_apply.subprocess, "run", lambda cmd, **kw: restarts.append(cmd)
                         if cmd[0] == "systemctl" else _real_run(cmd, **kw))

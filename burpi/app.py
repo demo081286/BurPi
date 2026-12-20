@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import csv
 import json
 import logging
 import math
@@ -16,6 +15,7 @@ from pathlib import Path
 
 from . import DONATE_URL, __version__
 from .brew.beerxml import parse_beerxml
+from .brew.brewlog import KEEP_DEFAULT, BrewLog, BrewLogError
 from .brew.recipe import RecipeStore
 from .brew.session import Session
 from .brewfather.service import BrewfatherService
@@ -26,6 +26,7 @@ from .control.kettle import Kettle
 from .hal import build_hardware
 from .network import NetworkService
 from .safety import Safety
+from .usb import SimulatedUsb, UsbDrives, UsbError, free_bytes
 from .updater import CHANNELS, Updater, parse_version
 
 log = logging.getLogger(__name__)
@@ -62,7 +63,7 @@ def _sd_notify(msg: str) -> None:
 class Brewery:
     TICK_REAL_S = 0.5
     HISTORY_EVERY_S = 5.0
-    LOG_EVERY_S = 10.0
+    LOG_EVERY_S = 5.0  # brew log sample interval
 
     def __init__(self, config: dict, simulate: bool = False, speed: float = 1.0,
                  data_dir: str | Path | None = None, brewer_id: str = "site"):
@@ -110,7 +111,12 @@ class Brewery:
                                           for k in self.kettles}
         self._next_history = 0.0
         self._next_log = 0.0
-        self._log_path: Path | None = None
+        # Full log of every brew, the last 30 (or [logging] keep_brews) kept on the Pi.
+        lcfg = config.get("logging", {})
+        self.brew_log = BrewLog(self.data_dir / "brews", keep=lcfg.get("keep_brews", KEEP_DEFAULT))
+        self.usb = SimulatedUsb(self.data_dir / "sim-usb") if simulate else UsbDrives()
+        self._usb_busy = threading.Lock()
+        self._last_brew_id: str | None = None
 
         self.recipes = RecipeStore(self.data_dir / "recipes")
         if not self.recipes.list() and REPO_RECIPES.is_dir():
@@ -124,6 +130,7 @@ class Brewery:
                                             sample=self.stream_sample, simulate=simulate,
                                             device_name=self.name,
                                             pro=lambda: self.license.has("brewfather"))
+        self.brewfather.brew_log = self.brew_log
         # Network status for the top bar and WiFi setup. Never touched while holding self.lock:
         # joining a WiFi network can take half a minute.
         self.network = NetworkService(self.settings, simulate=simulate)
@@ -131,6 +138,7 @@ class Brewery:
         self.session: Session | None = None
         self._session_path = self.data_dir / "session.json"
         self._restore_session()
+        self.brew_log.close_stale(keep_open=self.brew_log.current_id)
         self._last_persist = 0.0
 
         self._stop = threading.Event()
@@ -270,8 +278,16 @@ class Brewery:
         if type_ == "session_done" and self.session:
             self.brewfather.on_session_event("done", self.session.recipe)
         self._event_id += 1
-        self.events.append({"id": self._event_id, "type": type_, "time": time.time(), **data})
+        now = time.time()
+        self.events.append({"id": self._event_id, "type": type_, "time": now, **data})
         log.info("event %s %s", type_, data)
+        if self.brew_log.current is not None:
+            ts = self.brew_log.clock(self.process_s)
+            self.brew_log.event(type_, ts, data)
+            if type_ in ("session_done", "session_stopped"):
+                brew_id = self.brew_log.finish("done" if type_ == "session_done" else "stopped", ts)
+                if type_ == "session_done" and brew_id:
+                    self.brewfather.queue_brew_log(brew_id)
 
     # --- session persistence & logging ----------------------------------
     def _persist_session(self, force: bool = False) -> None:
@@ -279,7 +295,8 @@ class Brewery:
         try:
             if self.session and self.session.active:
                 tmp = self._session_path.with_suffix(".tmp")
-                tmp.write_text(json.dumps(self.session.to_dict()), encoding="utf-8")
+                tmp.write_text(json.dumps({**self.session.to_dict(), "log_id": self.brew_log.current_id}),
+                               encoding="utf-8")
                 tmp.replace(self._session_path)
             elif self._session_path.exists():
                 self._session_path.unlink()
@@ -297,6 +314,8 @@ class Brewery:
                 s.state = "paused"
                 s.recovered = True
                 self.session = s
+                if self.brew_log.resume(d.get("log_id"), self.process_s):
+                    self._last_brew_id = d.get("log_id")
                 self._emit("session_recovered", name=s.recipe["name"])
         except Exception:
             log.exception("Could not restore previous session")
@@ -304,20 +323,9 @@ class Brewery:
     def _write_log_row(self) -> None:
         s = self.session
         k = self.kettles[s.kettle_id]
-        if self._log_path is None:
-            logs = self.data_dir / "logs"
-            logs.mkdir(exist_ok=True)
-            stamp = time.strftime("%Y%m%d-%H%M", time.localtime(s.started_at))
-            self._log_path = logs / f"{stamp}-{s.recipe.get('id', 'brew')}.csv"
-        new = not self._log_path.exists()
-        with self._log_path.open("a", newline="", encoding="utf-8") as f:
-            w = csv.writer(f)
-            if new:
-                w.writerow(["time", "process_s", "temp_c", "target_c", "power_pct", "step", "phase"])
-            step = s.step["name"] if s.step else ""
-            w.writerow([time.strftime("%Y-%m-%dT%H:%M:%S"), round(self.process_s),
-                        k.temp if k.temp is None else round(k.temp, 2),
-                        k.target if k.mode == "auto" else "", round(k.output, 1), step, s.phase])
+        self.brew_log.sample(self.process_s, k.temp, k.target if k.mode == "auto" else None, k.output,
+                             any(p.is_on for p in k.pumps), s.step["name"] if s.step else "",
+                             s.phase if s.state == "running" else s.state)
 
     def stream_sample(self) -> dict | None:
         """One reading for the Brewfather Custom Stream (called from its worker thread)."""
@@ -361,6 +369,8 @@ class Brewery:
             "session": (self.session.snapshot(self.kettles.get(self.session.kettle_id))
                         if self.session else None),
             "faults": self.safety.snapshot(),
+            # The brew log entry of the running (or last finished) brew, for the done screen.
+            "brew_log_id": self.brew_log.current_id or self._last_brew_id,
             "network": self.network.status(),
             "pro": self.license.has("brewfather"),
             "events": list(self.events)[-20:],
@@ -456,6 +466,7 @@ class Brewery:
     def emergency_stop(self) -> None:
         with self.lock:
             if self.session and self.session.active:
+                self.brew_log.event("emergency_stop", self.brew_log.clock(self.process_s), {})
                 self.session.stop(self.kettles[self.session.kettle_id])
             for k in self.kettles.values():
                 k.all_off()
@@ -478,9 +489,12 @@ class Brewery:
             kid = kettle_id or self.main_kettle.id
             if self._kettle(kid).mode == "autotune":
                 raise CommandError("Autotune is running. Cancel it or let it finish first.")
+            if self.brew_log.current is not None:  # a previous brew that was never closed
+                self.brew_log.finish("interrupted")
             self.session = Session(recipe, kid, self._emit)
-            self._log_path = None
             self._next_log = self.process_s
+            self._last_brew_id = self.brew_log.start(
+                self.session, {"id": self.brewer_id, "name": self.name}, self.process_s)
             self._emit("session_started", name=recipe["name"])
             self.brewfather.on_session_event("started", recipe)
             self._persist_session(force=True)
@@ -495,13 +509,21 @@ class Brewery:
                     return
                 raise CommandError("No brew is running")
             k = self.kettles[s.kettle_id]
+            step = s.step["name"] if s.step else ""
             if action == "pause":
+                if s.state == "running":
+                    self._emit("brew_paused", step=step)
                 s.pause(k)
             elif action == "resume":
+                if s.state == "paused":
+                    self._emit("brew_resumed", step=step)
                 s.resume()
             elif action == "next":
+                self._emit("step_skipped", step=step)
                 s.next(k)
             elif action == "confirm":
+                if s.step and s.step["type"] == "action":
+                    self._emit("step_confirmed", step=step)
                 if not s.confirm(k):
                     raise CommandError("This step doesn't need confirming")
             elif action == "stop":
@@ -515,6 +537,94 @@ class Brewery:
         for r in parse_beerxml(xml_text, lang=self.language):
             imported.append(self.recipes.save(r, overwrite=False))
         return imported
+
+    # --- brew log & export ----------------------------------------------------
+    # The brew log has its own lock; none of this needs the brewery lock (and the USB copy
+    # must never hold it: a slow stick would stall the control loop).
+    def brew_logs(self) -> dict:
+        return {"brews": self.brew_log.list(), "keep": self.brew_log.keep,
+                "current": self.brew_log.current_id, "pro": self.license.has("brewfather"),
+                "brewfather_configured": self.brewfather.configured}
+
+    def brew_log_detail(self, brew_id: str) -> dict:
+        try:
+            d = self.brew_log.detail(brew_id)
+        except BrewLogError as exc:
+            raise CommandError(str(exc)) from None
+        d["sync"] = self.brewfather.log_sync_info(d)
+        return d
+
+    def update_brew_log(self, brew_id: str, data: dict) -> dict:
+        try:
+            meta = self.brew_log.update(brew_id, data)
+        except BrewLogError as exc:
+            raise CommandError(str(exc)) from None
+        if data.get("send") and meta.get("measurements"):
+            self.brewfather.queue_brew_log(brew_id)
+        return self.brew_log.summary(meta)
+
+    def delete_brew_log(self, brew_id: str) -> bool:
+        try:
+            return self.brew_log.delete(brew_id)
+        except BrewLogError as exc:
+            raise CommandError(str(exc)) from None
+
+    def _export_ids(self, ids) -> list[str]:
+        known = self.brew_log.all_ids()
+        if ids in (None, "all", []):
+            return known
+        if not isinstance(ids, list):
+            raise CommandError("Give a list of brews, or \"all\"")
+        missing = [i for i in ids if i not in known]
+        if missing:
+            raise CommandError(f"Unknown brew: {missing[0]}")
+        return [i for i in known if i in ids]  # newest first, no duplicates
+
+    def usb_drives(self) -> list[dict]:
+        return self.usb.list()
+
+    def export_to_usb(self, device: str, ids=None) -> dict:
+        """Copy brews to a USB stick as BurPi/brew-logs/<brew>.zip, then make it safe to pull out."""
+        ids = self._export_ids(ids)
+        if not ids:
+            raise CommandError("There are no brews to export yet")
+        if not self._usb_busy.acquire(blocking=False):
+            raise CommandError("An export is already running")
+        try:
+            try:
+                root, ours = self.usb.mount(str(device))
+            except UsbError as exc:
+                raise CommandError(str(exc)) from None
+            written, error = [], None
+            try:
+                target = root / "BurPi" / "brew-logs"
+                target.mkdir(parents=True, exist_ok=True)
+                for brew_id in ids:
+                    free = free_bytes(target)
+                    if free is not None and free < 5_000_000:
+                        error = "The USB stick is full"
+                        break
+                    tmp = target / f".{brew_id}.zip.tmp"
+                    with tmp.open("wb") as f:
+                        self.brew_log.write_zip([brew_id], f)
+                    tmp.replace(target / f"{brew_id}.zip")
+                    written.append(brew_id)
+            except OSError as exc:
+                log.warning("USB export failed: %s", exc)
+                error = "Could not write to the USB stick" + (f": {exc.strerror}" if exc.strerror else "")
+            finally:
+                safe = self.usb.finish(str(device), ours)
+        finally:
+            self._usb_busy.release()
+        if error and not written:
+            raise CommandError(error)
+        with self.lock:
+            self._emit("usb_export", count=len(written))
+        return {"written": len(written), "folder": "BurPi/brew-logs", "safe_to_remove": safe,
+                "error": error}
+
+    def send_brew_log(self, brew_id: str, status: str | None = None) -> dict:
+        return self.brewfather.send_brew_log(brew_id, status=status)
 
     def update_settings(self, data: dict) -> None:
         with self.lock:

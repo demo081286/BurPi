@@ -15,6 +15,7 @@ on BurPi, and the numbers end up back in Brewfather.
 | **Details** | OG, FG, ABV, IBU, colour, water volumes, the full grain bill, hops, miscs, yeast and the fermentation plan are kept with the recipe and shown under **Details**. |
 | **Batch status** | When you start brewing a linked batch it is set to *Brewing* in Brewfather, and to *Fermenting* when the brew is done (can be switched off). |
 | **Measurements** | The finish screen lets you send mash pH, pre-boil gravity and volume, OG, post-boil volume and the volume into the fermenter to the batch, and pick its new status. |
+| **Brew log** | A brewed batch's [brew log](brew-log.md) goes to Brewfather too: the measurements saved in the log and the new batch status, sent when the brew finishes, when you save measurements with **Save and send to Brewfather**, and tried again on its own if BurPi was offline. Brewfather's API takes no notes or files, so the full temperature curve stays in BurPi's log (the live curve reaches Brewfather through the Custom Stream). |
 | **Inventory** | See your stock, check a recipe against it ("do I have enough?"), and take the ingredients from the inventory with one tap. |
 | **Live temperature** | The kettle temperature, target and current step go to a Brewfather Custom Stream every 15 minutes while brewing, so the brew day shows up in the batch's graph. |
 

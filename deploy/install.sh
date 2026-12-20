@@ -18,6 +18,8 @@ PROFILE="${1:-config/braumeister-plus-50.toml}"
 echo "==> Packages"
 apt-get update -qq
 apt-get install -y -qq python3 python3-gpiozero python3-spidev python3-lgpio curl avahi-daemon
+# udisks2: Brew log > Copy to USB mounts the stick through it (see deploy/burpi-usb.rules).
+apt-get install -y -qq udisks2 || echo "Could not install udisks2; copying brew logs to USB won't work"
 
 echo "==> Enable SPI (MAX31865), 1-wire (DS18B20) and I2C (ADS1115 for NTC probes)"
 raspi-config nonint do_spi 0 || true
@@ -51,6 +53,7 @@ cp deploy/burpi.service deploy/burpi-update.service deploy/burpi-update.path /et
 # Settings > Network (WiFi setup, Ethernet/WiFi priority) goes through NetworkManager.
 if [ -d /etc/polkit-1/rules.d ]; then
   cp deploy/burpi-network.rules /etc/polkit-1/rules.d/50-burpi-network.rules
+  cp deploy/burpi-usb.rules /etc/polkit-1/rules.d/50-burpi-usb.rules
 fi
 
 # Announce BurPi on the network (mDNS), so the Android app finds it without an IP address.

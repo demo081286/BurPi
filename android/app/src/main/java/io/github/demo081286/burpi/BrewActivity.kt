@@ -3,17 +3,20 @@ package io.github.demo081286.burpi
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.View
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -22,6 +25,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.TextView
+import android.widget.Toast
 
 /**
  * Shows BurPi's own web UI, served by the Pi, so the app always has the same features and
@@ -73,6 +77,9 @@ class BrewActivity : Activity() {
         web.addJavascriptInterface(Bridge(), "BurPiApp")
         web.webViewClient = Client()
         web.webChromeClient = Chrome()
+        web.setDownloadListener { url, _, contentDisposition, mimeType, _ ->
+            download(url, contentDisposition, mimeType)
+        }
 
         if (savedInstanceState == null || web.restoreState(savedInstanceState) == null) load()
         askForNotifications()
@@ -156,6 +163,32 @@ class BrewActivity : Activity() {
             runCatching { vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 300, 150, 300), -1)) }
         } else {
             Notifications.alert(this, title, text)
+        }
+    }
+
+    /**
+     * Brew log downloads (ZIP, CSV, JSON) from the Brew log screen: saved to the phone's
+     * Downloads folder by Android's download manager, which also shows a notification.
+     */
+    private fun download(url: String, contentDisposition: String?, mimeType: String?) {
+        val uri = Uri.parse(url)
+        if (!isBurPi(uri)) return
+        val name = URLUtil.guessFileName(url, contentDisposition, mimeType)
+        val request = DownloadManager.Request(uri)
+            .setTitle(name)
+            .setMimeType(mimeType)
+            .addRequestHeader("X-BurPi", "1")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+        // Android 10+ lets apps save to Downloads without a storage permission. Older phones keep
+        // the file in the download manager's own folder; it still opens from the notification.
+        if (Build.VERSION.SDK_INT >= 29) {
+            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+        }
+        try {
+            getSystemService(DownloadManager::class.java).enqueue(request)
+            Toast.makeText(this, getString(R.string.downloading, name), Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, getString(R.string.download_failed), Toast.LENGTH_LONG).show()
         }
     }
 
