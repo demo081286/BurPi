@@ -21,6 +21,16 @@ on:
 permissions:
   contents: write
 
+# One release run at a time, in the order they were started. `gh release create`
+# keeps a release as a hidden draft while it uploads the APK, so a run that
+# overlapped another could miss it in "Not released already" and then fail in
+# Publish with "a release with the same tag name already exists".
+# GitHub keeps only the newest waiting run per group, so when merges pile up an
+# older waiting run is cancelled; the newer one releases the newer beta instead.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
