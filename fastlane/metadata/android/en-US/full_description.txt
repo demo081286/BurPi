@@ -1,0 +1,18 @@
+BurPi is an open source controller for all-in-one homebrew systems. It runs on a Raspberry Pi with a touch screen, and this app lets you follow and control it from your phone.
+
+You need a BurPi on your own network to use the app. How to build one is described at github.com/demo081286/BurPi.
+
+What the app does:
+• Finds BurPi on your network by itself, or lets you type its address
+• Shows the same screens as BurPi's touch display: temperature, step programs, timers, pumps and heating
+• Sends a notification when it is time to add hops, when a step needs you, or when a safety fault locks the heaters
+• Keeps the connection open in the background while BurPi heats, and stops when it is done
+• Saves brew logs to your phone and imports BeerXML recipes
+
+Private by design:
+• No account, no ads, no tracking
+• The app talks to your BurPi over your local network, not to a cloud service
+
+BurPi and the app are free and open source under the MIT license. The optional Brewfather integration on BurPi needs a BurPi Pro license.
+
+Safety: BurPi switches mains-powered heating elements. Never leave a brew unattended, have the power side built or checked by a qualified electrician, and always use a residual current device and a hardware thermal cut-out.

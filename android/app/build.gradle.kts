@@ -28,16 +28,34 @@ fun versionCodeOf(version: String): Int {
 // be updated in place by a build signed with another key.
 val keystorePath: String? = System.getenv("BURPI_KEYSTORE")?.takeIf { it.isNotBlank() }
 
+// Which store the build is for: "github" (GitHub releases, Obtainium and F-Droid) or "play"
+// (-Pburpi.store=play). Google Play doesn't allow links to payments outside Play, so that build
+// hides the donation and "Get BurPi Pro" links. Nothing else differs.
+val store: String = (findProperty("burpi.store") as String?) ?: "github"
+require(store in setOf("github", "play")) { "burpi.store must be github or play, not $store" }
+
 android {
     namespace = "io.github.demo081286.burpi"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "io.github.demo081286.burpi"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionName = burpiVersion
         versionCode = versionCodeOf(burpiVersion)
+        buildConfigField("String", "STORE", "\"$store\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    // Leave out the encrypted dependency list that only Google can read. F-Droid rejects APKs
+    // that carry it, and the app has no dependencies to list.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     signingConfigs {

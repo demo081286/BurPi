@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">BurPi</string>
+    <string name="app_name" translatable="false">BurPi</string>
     <string name="connect_intro">Your phone needs to be on the same network as BurPi.</string>
     <string name="searching">Looking for BurPi on this network…</string>
     <string name="found_none">No BurPi found. Check that it is switched on and that your phone is on the same WiFi, or type its address below.</string>

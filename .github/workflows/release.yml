@@ -102,8 +102,25 @@ jobs:
             echo "::warning::No ANDROID_KEYSTORE_BASE64 secret, so the APK is signed with a throwaway debug key and can't be installed over a previous one. See docs/android.md."
           fi
           (cd android && ./gradlew --no-daemon testReleaseUnitTest assembleRelease)
-          cp android/app/build/outputs/apk/release/app-release.apk "BurPi-$TAG.apk"
+          # Obtainium only picks up BurPi-vX.Y.Z.apk (docs/android.md), so an APK that could
+          # never be updated gets another name.
+          APK="BurPi-$TAG.apk"
+          [ -n "$KEYSTORE_BASE64" ] || APK="BurPi-$TAG-testkey.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$APK"
+          echo "APK=$APK" >> "$GITHUB_ENV"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            # The Google Play build (docs/android-stores.md).
+            (cd android && ./gradlew --no-daemon bundleRelease -Pburpi.store=play)
+            cp android/app/build/outputs/bundle/release/app-release.aab "BurPi-$TAG-play.aab"
+          fi
           rm -f "$RUNNER_TEMP/burpi.jks"
+      # Upload this file in Play Console. It is not attached to the release: phones can't install it.
+      - uses: actions/upload-artifact@v4
+        if: env.SKIP != '1'
+        with:
+          name: burpi-google-play
+          path: BurPi-*-play.aab
+          if-no-files-found: ignore
       - name: Publish
         if: env.SKIP != '1'
         env:
@@ -111,4 +128,4 @@ jobs:
         run: |
           flags="--generate-notes"
           case "$TAG" in *-*) flags="$flags --prerelease";; esac
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BurPi $TAG" $flags "BurPi-$TAG.apk"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BurPi $TAG" $flags "$APK"

@@ -1,0 +1,18 @@
+BurPi er en bryggekontroller med åpen kildekode for alt-i-ett-bryggemaskiner. Den kjører på en Raspberry Pi med berøringsskjerm, og med denne appen kan du følge og styre den fra mobilen.
+
+Du må ha en BurPi på ditt eget nettverk for å bruke appen. Hvordan du bygger en, står på github.com/demo081286/BurPi.
+
+Dette gjør appen:
+• Finner BurPi på nettverket av seg selv, eller lar deg skrive inn adressen
+• Viser de samme skjermbildene som berøringsskjermen: temperatur, stegprogrammer, tidtakere, pumper og varme
+• Sender et varsel når det er tid for humle, når et steg trenger deg, eller når en sikkerhetsfeil låser varmeelementene
+• Holder forbindelsen åpen i bakgrunnen mens BurPi varmer, og stopper når den er ferdig
+• Lagrer bryggelogger på mobilen og importerer BeerXML-oppskrifter
+
+Personvern:
+• Ingen konto, ingen reklame, ingen sporing
+• Appen snakker med din egen BurPi over lokalnettet, ikke med en skytjeneste
+
+BurPi og appen er gratis og har åpen kildekode under MIT-lisensen. Den valgfrie Brewfather-integrasjonen på BurPi krever en BurPi Pro-lisens.
+
+Sikkerhet: BurPi styrer varmeelementer på nettspenning. Gå aldri fra et brygg uten tilsyn, la en autorisert elektriker bygge eller kontrollere strømdelen, og bruk alltid jordfeilbryter og en fysisk termosikring.
