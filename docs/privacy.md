@@ -1,17 +1,17 @@
-# Privacy policy for the BurPi Android app
+# Privacy policy for the BurPi apps
 
-Last updated: 22 December 2026
+Last updated: 23 December 2026
 
-This policy covers the BurPi app for Android (`io.github.demo081286.burpi`), published by the
-BurPi project.
+This policy covers the BurPi apps for Android (`io.github.demo081286.burpi`) and Sailfish OS
+(`harbour-burpi`), published by the BurPi project.
 
-**The BurPi project doesn't collect any data about you.** The app has no account, no ads, no
+**The BurPi project doesn't collect any data about you.** The apps have no account, no ads, no
 analytics and no crash reporting, and nothing is sent to the people who make it.
 
 ## What the app connects to
 
 The app connects to the BurPi you choose, normally on your own local network. To find it, the app
-listens for BurPi's announcement (mDNS) and asks the addresses in your phone's own subnet whether
+listens for BurPi's announcement (mDNS, Android only) and asks the addresses in your phone's own subnet whether
 they are a BurPi. The connection uses plain HTTP, so use the app on a network you trust.
 
 Links to other sites, such as GitHub, open in your browser, where that site's own privacy policy
@@ -35,12 +35,23 @@ their own privacy policies.
 
 ## Permissions
 
+On Android:
+
 | Permission | Why |
 |---|---|
 | Network access and network state | Find BurPi and show its screens |
 | Notifications | Brew alerts |
 | Vibration | Buzz on alerts |
 | Foreground service, keep the phone awake | Keep the connection open while BurPi heats, so alerts arrive |
+
+On Sailfish OS:
+
+| Permission | Why |
+|---|---|
+| Internet, web content | Find BurPi and show its screens |
+| Audio | The alert chime |
+| Downloads | Save brew logs |
+| Documents, media index | Choose a BeerXML recipe to import |
 
 The app doesn't ask for location, contacts, camera, microphone or files. When you import a recipe
 or save a brew log, you choose the file yourself or start the download yourself.

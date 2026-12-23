@@ -81,14 +81,16 @@ p { margin: 0; line-height: 1.45; }
 .step-col { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: auto; }
 
 /* --- Gauge ------------------------------------------------------------- */
+/* --gu is 1% of the gauge's width. Only set (by makeGauge) where the browser lacks cqw units, like
+   the web view in Sailfish OS 5.0. */
 .gauge { height: min(100% - 26px, 340px); max-width: 100%; aspect-ratio: 1; position: relative; container-type: size; }
 .gauge svg { width: 100%; height: 100%; display: block; }
 .gauge .g-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-.g-temp { font-size: 22cqw; font-weight: 750; letter-spacing: -.05em; line-height: 1; font-variant-numeric: tabular-nums; }
-.g-temp.wide { font-size: 18cqw; }
+.g-temp { font-size: calc(var(--gu, 1cqw) * 22); font-weight: 750; letter-spacing: -.05em; line-height: 1; font-variant-numeric: tabular-nums; }
+.g-temp.wide { font-size: calc(var(--gu, 1cqw) * 18); }
 .g-temp small { font-size: .35em; font-weight: 600; color: var(--muted); letter-spacing: 0; margin-left: 2px; vertical-align: top; position: relative; top: .5em; }
-.g-target { margin-top: 4px; font-size: max(13px, 6cqw); color: var(--muted); font-weight: 600; }
-.g-chip { margin-top: 3cqw; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; font-size: 14px; font-weight: 700; background: var(--surface-2); color: var(--muted); }
+.g-target { margin-top: 4px; font-size: max(13px, calc(var(--gu, 1cqw) * 6)); color: var(--muted); font-weight: 600; }
+.g-chip { margin-top: calc(var(--gu, 1cqw) * 3); display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; font-size: 14px; font-weight: 700; background: var(--surface-2); color: var(--muted); }
 .g-chip.heating { background: rgba(255, 122, 61, .15); color: var(--hot); }
 .g-chip.holding { background: rgba(61, 220, 151, .13); color: var(--ok); }
 .g-chip.locked { background: rgba(255, 77, 79, .18); color: var(--danger); }
@@ -291,12 +293,15 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 36px;
   .estep-grid .wide { grid-column: auto; }
   body { overflow: auto; }
   .view { overflow-y: auto; }
-  .brew-grid { grid-template-columns: 1fr; flex: none; }
+  .brew-grid { grid-template-columns: minmax(0, 1fr); flex: none; }
   .gauge-col { height: 300px; }
   .step-col { overflow: visible; }
   .brand-name { display: none; }
   .top-title { display: none; }
-  .topbar { grid-template-columns: auto 1fr; }
+  /* STOP must always be on screen: it keeps its size, and what's left of it gives way. */
+  .topbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .brand { min-width: 0; overflow: hidden; }
+  .badge { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .top-right { justify-content: flex-end; }
   .form-row, .hop-row { grid-template-columns: 1fr 1fr; }
   .net-pop { position: fixed; inset: 0; z-index: 42; }
@@ -304,6 +309,13 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 36px;
 .net-pop-card .kv { font-size: 14px; padding-left: 38px; }
 .net-pop-card .kv dd { overflow-wrap: anywhere; }
 .ip-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .stepper { grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 2.6fr) repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .stepper button { padding: 0; }
+  .stepper-val { font-size: 36px; }
+  .segmented { grid-auto-columns: minmax(min-content, 1fr); }
+  .segmented button { padding: 0 6px; font-size: 15px; }
 }
 
 .update-body .ctrl { display: grid; gap: 12px; margin-top: 12px; }
@@ -328,8 +340,8 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 36px;
 .pill.bf { background: rgba(245, 165, 36, .16); color: #ffd794; }
 .bf-done { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 10px; text-align: left; }
 .bf-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-#done-panel:has(.bf-done:not([hidden])) { justify-content: flex-start; overflow-y: auto; }
-#done-panel:has(.bf-done:not([hidden])) .done-icon { display: none; }
+#done-panel.with-bf { justify-content: flex-start; overflow-y: auto; }
+#done-panel.with-bf .done-icon { display: none; }
 
 /* Welcome (first run) and what's new (after an upgrade): full screen, above the app but below
    the WiFi setup, dialogs and alerts. */
