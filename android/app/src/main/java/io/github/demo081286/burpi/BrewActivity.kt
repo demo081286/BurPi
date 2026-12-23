@@ -205,6 +205,10 @@ class BrewActivity : Activity() {
             runOnUiThread { if (!isDestroyed) this@BrewActivity.alert(title.orEmpty(), text.orEmpty()) }
         }
 
+        /** "github" or "play": the web UI hides links to payments in the Play build. */
+        @JavascriptInterface
+        fun store(): String = BuildConfig.STORE
+
         @JavascriptInterface
         fun setBrewing(on: Boolean) {
             runOnUiThread { if (!isDestroyed) this@BrewActivity.setBrewing(on) }

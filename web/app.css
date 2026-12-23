@@ -372,3 +372,12 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 36px;
 .usb-row .bf-main { flex: 1; }
 a.btn { text-decoration: none; }
 a.btn:not(.btn-primary) { color: var(--text); }
+
+/* Narrow phones: the STOP button must never be pushed off the screen. The phone shows the time itself. */
+@media (max-width: 480px) {
+  .topbar { padding: 6px 10px; gap: 6px; }
+  .top-right { gap: 8px; }
+  .top-right .clock { display: none; }
+  .estop { padding: 0 12px; flex: none; }
+  .topbar .badge { font-size: 10px; padding: 3px 6px; }
+}

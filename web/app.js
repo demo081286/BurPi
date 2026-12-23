@@ -105,6 +105,11 @@ const nativeApp = window.BurPiApp || null;
 function notifyApp(title, text) {
   try { if (nativeApp) nativeApp.alert(String(title || ""), String(text || "")); } catch { /* old app */ }
 }
+// The app's Google Play build may not link to payments outside Play, so the donation box and the
+// "Get BurPi Pro" link are left out there. A license key you already have still works.
+const playBuild = (() => {
+  try { return !!(nativeApp && nativeApp.store && nativeApp.store() === "play"); } catch { return false; }
+})();
 let appBusy = null;
 function tellAppBusy(busy) {
   if (!nativeApp || busy === appBusy) return;
@@ -665,7 +670,7 @@ function renderPro() {
         pro = await api("license", { key: proKey });
         proKey = ""; toast(t("pro_active")); renderPro(); loadBf();
       } }, t("pro_activate")),
-      el("a", { class: "btn btn-ghost", href: pro.info_url, target: "_blank", rel: "noopener" }, t("pro_get"))));
+      playBuild ? null : el("a", { class: "btn btn-ghost", href: pro.info_url, target: "_blank", rel: "noopener" }, t("pro_get"))));
   }
   if (pro.state !== "none") {
     parts.push(el("div", { class: "row gap" }, el("button", { class: "btn btn-ghost btn-danger-text", onclick: async () => {
@@ -692,7 +697,7 @@ function renderBfSettings() {
   if (!bf) { host.replaceChildren(el("p", { class: "muted small" }, t("bf_unavailable"))); return; }
   if (!bf.pro) {
     const parts = [el("p", { class: "muted small" }, t("bf_pro_locked")),
-      el("div", { class: "row gap" }, el("button", { class: "btn btn-secondary", onclick: () => $("#pro-card").scrollIntoView({ behavior: "smooth" }) }, t("pro_get")))];
+      el("div", { class: "row gap" }, el("button", { class: "btn btn-secondary", onclick: () => $("#pro-card").scrollIntoView({ behavior: "smooth" }) }, t(playBuild ? "pro_key" : "pro_get")))];
     // A key saved before the license ended can still be removed.
     if (bf.configured) parts[1].append(el("button", { class: "btn btn-ghost btn-danger-text", onclick: async () => {
       if (!(await confirmDialog(t("bf_forget_title"), t("bf_forget_text"), t("bf_forget")))) return;
@@ -990,7 +995,7 @@ async function openLog(id) {
   else if (!sync.pro) bfParts.push(el("div", { class: "pro-lock" }, el("b", {}, "BurPi Pro"), " · ", t("log_bf_pro")),
     el("div", { class: "row gap" }, el("button", { class: "btn btn-secondary", onclick: () => {
       host.hidden = true; go("settings"); setTimeout(() => $("#pro-card")?.scrollIntoView({ behavior: "smooth" }), 100);
-    } }, t("pro_get"))));
+    } }, t(playBuild ? "pro_key" : "pro_get"))));
   else if (!sync.configured) bfParts.push(el("p", { class: "muted small" }, t("bf_setup_first")));
   else {
     const st = sync.state;
@@ -1250,8 +1255,8 @@ async function saveBrewer() {
 const onKiosk = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 let supportUrl = null;
 function renderSupport(url) {
-  $("#support-card").hidden = !url;
-  if (!url || url === supportUrl) return;
+  $("#support-card").hidden = !url || playBuild;
+  if (!url || playBuild || url === supportUrl) return;
   supportUrl = url;
   const shown = url.replace(/^https?:\/\//, "");
   $("#support-body").replaceChildren(onKiosk

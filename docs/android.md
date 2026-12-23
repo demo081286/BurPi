@@ -6,6 +6,27 @@ step needs you, or when a safety fault locks the heaters.
 
 ## Install
 
+### Obtainium (recommended)
+
+[Obtainium](https://obtainium.imranr.dev/) is a free app that installs apps straight from their
+GitHub releases and tells you when there is an update.
+
+1. Install Obtainium on the phone.
+2. Open this page on the phone and tap one of these links:
+   - **[Add BurPi (beta)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.demo081286.burpi%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fdemo081286%2FBurPi%22%2C%22author%22%3A%22demo081286%22%2C%22name%22%3A%22BurPi%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5EBurPi-v%5B0-9.%5D%2B%28-%28beta%7Crc%29%5C%5C%5C%5C.%5B0-9%5D%2B%29%3F%5C%5C%5C%5C.apk%24%5C%22%7D%22%7D)**: every release, betas included.
+     Use this one until BurPi's first stable release with the app is out.
+   - **[Add BurPi (stable)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.demo081286.burpi%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fdemo081286%2FBurPi%22%2C%22author%22%3A%22demo081286%22%2C%22name%22%3A%22BurPi%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5EBurPi-v%5B0-9.%5D%2B%28-%28beta%7Crc%29%5C%5C%5C%5C.%5B0-9%5D%2B%29%3F%5C%5C%5C%5C.apk%24%5C%22%7D%22%7D)**: stable releases only.
+3. Confirm the import in Obtainium, then tap **Install** on BurPi.
+
+To add it by hand instead, tap **Add app** in Obtainium, paste
+`https://github.com/demo081286/BurPi` and turn on **Include prereleases** for the beta channel.
+
+APKs up to `v0.4.0-beta.8` were signed with throwaway keys. If you have one of them, uninstall it
+once before you install a newer version. BurPi itself and your recipes live on the Pi and are not
+affected; the app only forgets which BurPi it used last.
+
+### Without Obtainium
+
 1. On the phone, open the [latest release](https://github.com/demo081286/BurPi/releases) (or a
    pre-release, for the Beta channel) and download `BurPi-vX.Y.Z.apk` from **Assets**.
 2. Open the file. Android asks you to allow installs from your browser or file manager the first
@@ -13,6 +34,11 @@ step needs you, or when a safety fault locks the heaters.
 3. Open BurPi and allow notifications.
 
 Android 8.0 or newer is needed. To update, install the APK from a newer release on top.
+
+An APK whose name ends in `-testkey` was built without BurPi's signing key. It is only for trying
+things out: no other version can be installed over it, and Obtainium skips it.
+
+What the app stores and sends is described in the [privacy policy](privacy.md).
 
 ## Connecting
 
@@ -74,18 +100,24 @@ Create the key once and keep a backup of it: if it is lost, everyone has to unin
 before installing a new version.
 
 ```bash
-keytool -genkeypair -v -keystore burpi-release.jks -alias burpi -keyalg RSA -keysize 4096 -validity 10000
-base64 -w0 burpi-release.jks > burpi-release.jks.b64
+tools/android-key.sh ~/burpi-android-key
 ```
 
-Add four repository secrets under **Settings > Secrets and variables > Actions**:
+The script only needs `openssl`, so it runs on a Raspberry Pi, Linux, macOS and Git Bash on
+Windows. It makes the key, picks a password, and writes one file per secret. Add the four repository secrets under **Settings > Secrets and variables > Actions**:
 
 | Secret | Value |
 |---|---|
-| `ANDROID_KEYSTORE_BASE64` | the contents of `burpi-release.jks.b64` |
-| `ANDROID_KEYSTORE_PASSWORD` | the keystore password |
+| `ANDROID_KEYSTORE_BASE64` | the contents of `ANDROID_KEYSTORE_BASE64.txt` |
+| `ANDROID_KEYSTORE_PASSWORD` | the contents of `ANDROID_KEYSTORE_PASSWORD.txt` |
 | `ANDROID_KEY_ALIAS` | `burpi` |
-| `ANDROID_KEY_PASSWORD` | the key password (the same as the keystore password unless you chose another) |
+| `ANDROID_KEY_PASSWORD` | the same as `ANDROID_KEYSTORE_PASSWORD` |
 
-Without them the Release workflow still attaches an APK, signed with a throwaway debug key and
-marked with a warning in the run. It installs, but the next release can't be installed over it.
+Then back up the whole folder somewhere safe, such as a password manager, and never put it in git.
+
+Without the secrets the Release workflow still attaches an APK, signed with a throwaway debug key,
+named `BurPi-vX.Y.Z-testkey.apk` and marked with a warning in the run.
+
+### App stores (maintainers)
+
+See [android-stores.md](android-stores.md) for Google Play and F-Droid.

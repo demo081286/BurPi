@@ -1,0 +1,27 @@
+# Recipe for F-Droid's fdroiddata repository. See docs/android-stores.md.
+Categories:
+  - Remote Controller
+License: MIT
+SourceCode: https://github.com/demo081286/BurPi
+IssueTracker: https://github.com/demo081286/BurPi/issues
+Changelog: https://github.com/demo081286/BurPi/releases
+Donate: https://ko-fi.com/Demo86
+
+AutoName: BurPi
+
+RepoType: git
+Repo: https://github.com/demo081286/BurPi.git
+
+# Set versionName, versionCode and commit to the stable release you apply with.
+Builds:
+  - versionName: 0.4.0
+    versionCode: 40099
+    commit: v0.4.0
+    subdir: android/app
+    gradle:
+      - yes
+
+AutoUpdateMode: None
+UpdateCheckMode: None
+CurrentVersion: 0.4.0
+CurrentVersionCode: 40099

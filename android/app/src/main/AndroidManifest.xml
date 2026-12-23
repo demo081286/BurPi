@@ -9,14 +9,22 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
-    <!-- BurPi serves its UI over plain HTTP on the local network (its API refuses anything else). -->
+    <!-- BurPi serves its UI over plain HTTP on the local network (its API refuses anything else).
+         enableOnBackInvokedCallback="false": Android 16 stops calling onBackPressed() for apps that
+         target it, and BrewActivity uses that to go back inside the web UI. -->
     <application
         android:allowBackup="true"
+        android:enableOnBackInvokedCallback="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.BurPi"
         android:usesCleartextTraffic="true">
+
+        <!-- Don't let the WebView send usage statistics to Google (docs/privacy.md). -->
+        <meta-data
+            android:name="android.webkit.WebView.MetricsOptOut"
+            android:value="true" />
 
         <activity
             android:name=".ConnectActivity"

@@ -102,8 +102,9 @@ and [docs/retrofit.md](docs/retrofit.md) for wiring.
 
 ## Android app
 
-Download `BurPi-vX.Y.Z.apk` from the [releases](https://github.com/demo081286/BurPi/releases) and see
-[docs/android.md](docs/android.md).
+**[Add BurPi to Obtainium](docs/android.md#obtainium-recommended)** to get the app and its updates
+straight from GitHub, or download `BurPi-vX.Y.Z.apk` from the
+[releases](https://github.com/demo081286/BurPi/releases). See [docs/android.md](docs/android.md).
 
 > ⚠️ **Mains electricity kills.** An all-in-one brewer draws 2–3 kW at 230 V. Have the power side
 > built or checked by a qualified electrician, always use an RCD (residual current device), and keep a

@@ -46,7 +46,9 @@ jobs:
           java-version: "17"
       - name: Test and build the Android app
         working-directory: android
-        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+        run: |
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug lintRelease
+          ./gradlew --no-daemon bundleRelease -Pburpi.store=play
       # Install this on a phone to try a pull request (Actions run > Artifacts).
       - uses: actions/upload-artifact@v4
         with:
