@@ -1,7 +1,8 @@
 """Prints the Sailfish package version for BurPi's __version__ (burpi/__init__.py).
 
-The Jolla Store only takes digits and periods, and every version must be higher than the last:
-0.4.0-beta.9 -> 0.4.0.9, 0.4.0-rc.1 -> 0.4.0.51, 0.4.0 -> 0.4.0.99.
+The Jolla Store only takes major.minor.patch, in digits, and every version must be higher than the
+last. So the patch number holds BurPi's patch number times 100, plus the beta or rc:
+0.4.0-beta.9 -> 0.4.9, 0.4.0-rc.1 -> 0.4.51, 0.4.0 -> 0.4.99, 0.4.1-beta.1 -> 0.4.101.
 """
 
 from __future__ import annotations
@@ -11,16 +12,15 @@ from pathlib import Path
 
 
 def rpm_version(version: str) -> str:
-    m = re.fullmatch(r"(\d+\.\d+\.\d+)(?:-(beta|rc)\.(\d+))?", version)
+    m = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:-(beta|rc)\.(\d+))?", version)
     if not m:
         raise SystemExit(f"Can't make a Sailfish package version from {version}")
-    base, kind, n = m.groups()
-    last = 99
-    if kind == "beta":
-        last = min(int(n), 49)
-    elif kind == "rc":
-        last = min(50 + int(n), 98)
-    return f"{base}.{last}"
+    major, minor, patch, kind, n = m.groups()
+    number = int(n or 0)
+    if kind and not 1 <= number <= (49 if kind == "beta" else 48):
+        raise SystemExit(f"No room for {version} between the Sailfish package versions")
+    last = {"beta": number, "rc": 50 + number, None: 99}[kind]
+    return f"{major}.{minor}.{int(patch) * 100 + last}"
 
 
 if __name__ == "__main__":

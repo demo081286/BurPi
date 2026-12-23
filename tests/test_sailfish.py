@@ -164,10 +164,24 @@ def test_package_version_only_goes_up():
     rpm_version = _load(APP / "version.py").rpm_version
     order = ["0.4.0-beta.9", "0.4.0-beta.10", "0.4.0-rc.1", "0.4.0", "0.4.1-beta.1", "0.5.0-beta.1"]
     versions = [rpm_version(v) for v in order]
-    assert versions == ["0.4.0.9", "0.4.0.10", "0.4.0.51", "0.4.0.99", "0.4.1.1", "0.5.0.1"]
+    assert versions == ["0.4.9", "0.4.10", "0.4.51", "0.4.99", "0.4.101", "0.5.1"]
     numbers = [tuple(map(int, v.split("."))) for v in versions]
     assert numbers == sorted(numbers)
-    assert re.fullmatch(r"[0-9.]+", rpm_version(__version__))
+    for no_room in ("0.4.0-beta.50", "0.4.0-rc.49"):  # would collide with another version
+        with pytest.raises(SystemExit):
+            rpm_version(no_room)
+
+
+def test_package_file_name_follows_the_store_rules():
+    # The naming guide on harbour.jolla.com's upload page. Its validator script doesn't check this.
+    spec = (APP / "rpm" / "harbour-burpi.spec").read_text(encoding="utf-8")
+    name, release = (re.search(rf"^{k}:\s*(\S+)", spec, flags=re.M)[1] for k in ("Name", "Release"))
+    version = _load(APP / "version.py").rpm_version(__version__)
+    rule = r"harbour-[a-z0-9][a-z0-9._-]{2,49}-\d+(\.\d+){0,2}-[0-9._]+\.(aarch64|armv7hl|i486|noarch)\.rpm"
+    for arch in ("aarch64", "armv7hl", "i486"):
+        file = f"{name}-{version}-{release}.{arch}.rpm"
+        assert len(file) <= 100
+        assert re.fullmatch(rule, file)
 
 
 def test_desktop_file_follows_the_store_rules():

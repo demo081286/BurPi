@@ -16,8 +16,7 @@ VALIDATOR=f4f085718c419cae10a1102f9e6b9894fcc25f29
 here=$(cd "$(dirname "$0")" && pwd)
 arches=${*:-aarch64 armv7hl i486}
 
-# RPM versions in the Jolla Store may only have digits and periods, and must go up with every
-# release: 0.4.0-beta.9 -> 0.4.0.9, 0.4.0-rc.1 -> 0.4.0.51, 0.4.0 -> 0.4.0.99.
+# The Jolla Store has its own rules for version numbers: 0.4.0-beta.9 -> 0.4.9 (see version.py).
 version=$(python3 "$here/version.py")
 
 work=$(mktemp -d)
