@@ -182,6 +182,9 @@ function makeGauge(host) {
   const meta = el("div", { class: "g-meta" }, el("span", { class: "g-power" }), el("span", { class: "g-pumps" }));
   const wrap = el("div", { class: "gauge" }, svg, center);
   host.append(wrap, meta);
+  if (!CSS.supports("width", "1cqw")) {
+    new ResizeObserver(([e]) => wrap.style.setProperty("--gu", `${e.contentRect.width / 100}px`)).observe(wrap);
+  }
   const val = $(".g-val", svg), pow = $(".g-pow", svg), tgt = $(".g-tgt", svg);
   return (k, chip) => {
     const frac = (v) => Math.max(0, Math.min(1, (v ?? 0) / 100));
@@ -432,7 +435,11 @@ function renderBrew(snap, k, sess) {
         el("span", { class: "n" }, i < sess.index ? "✓" : String(i + 1)),
         s.name + (s.minutes ? ` · ${num(s.minutes, 0)} min` : s.target != null && s.type !== "action" ? ` · ${num(toU(s.target), 0)}°` : ""))));
     const cur = tl.children[sess.index];
-    if (cur) cur.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+    // Only sideways: scrollIntoView would also scroll a phone's screen down, away from the temperature.
+    if (cur) {
+      const c = cur.getBoundingClientRect(), box = tl.getBoundingClientRect();
+      tl.scrollBy({ left: c.left + c.width / 2 - (box.left + box.width / 2), behavior: "smooth" });
+    }
   }
 }
 
@@ -876,7 +883,9 @@ let bfDoneKey = "";
 function renderBfDone(sess) {
   const box = $("#done-bf");
   const src = sess && sess.state === "done" && S && S.pro ? sess.recipe.source : null;
-  if (!src || !src.batch_id) { box.hidden = true; bfDoneKey = ""; return; }
+  const show = !!(src && src.batch_id);
+  $("#done-panel").classList.toggle("with-bf", show);
+  if (!show) { box.hidden = true; bfDoneKey = ""; return; }
   const key = `${src.batch_id}:${lang}`;
   box.hidden = false;
   if (key === bfDoneKey) return;

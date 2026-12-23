@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+X-Nemo-Application-Type=silica-qt5
+Icon=harbour-burpi
+Exec=harbour-burpi
+Name=BurPi
+Comment=Brew with your BurPi brewery controller
+
+[X-Sailjail]
+OrganizationName=io.github.demo081286
+ApplicationName=BurPi
+Permissions=Internet;WebView;Audio;Downloads;Documents;MediaIndexing

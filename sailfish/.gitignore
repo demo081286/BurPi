@@ -1,0 +1,5 @@
+RPMS/
+.mb2/
+Makefile
+*.o
+moc_*

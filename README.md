@@ -79,6 +79,7 @@ CraftBeerPi showed that people want this. BurPi aims to make it feel like a fini
 | ✅ | API limited to the local network, one-tap updates from GitHub Releases with automatic rollback |
 | ✅ | Drivers: MAX31865 (PT100/PT1000), DS18B20, NTC thermistors (ADS1115), GPIO relays/SSRs, simulator |
 | ✅ | [Android app](docs/android.md): finds BurPi on the network, same screens as the touch display, brew alerts as notifications |
+| 🧪 | [Sailfish OS app](docs/sailfish.md): the same for Sailfish phones, first test version |
 | 🔜 | Fermentation control, multi-vessel (HERMS/RIMS) |
 
 ## Try it in 30 seconds (no hardware)
@@ -105,6 +106,11 @@ and [docs/retrofit.md](docs/retrofit.md) for wiring.
 **[Add BurPi to Obtainium](docs/android.md#obtainium-recommended)** to get the app and its updates
 straight from GitHub, or download `BurPi-vX.Y.Z.apk` from the
 [releases](https://github.com/demo081286/BurPi/releases). See [docs/android.md](docs/android.md).
+
+## Sailfish OS app
+
+Download the `harbour-burpi` package for your phone from the
+[releases](https://github.com/demo081286/BurPi/releases) and see [docs/sailfish.md](docs/sailfish.md).
 
 > ⚠️ **Mains electricity kills.** An all-in-one brewer draws 2–3 kW at 230 V. Have the power side
 > built or checked by a qualified electrician, always use an RCD (residual current device), and keep a

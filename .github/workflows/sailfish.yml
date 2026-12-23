@@ -1,0 +1,80 @@
+name: Sailfish
+
+# Builds the Sailfish OS app (sailfish/) and runs the Jolla Store's own check on it:
+#
+# * For pull requests that touch the app: Actions run > Artifacts > burpi-sailfish.
+# * After every Release run: attaches the packages to the release that run published.
+#
+# This is its own workflow because the Sailfish SDK is a big download from a third party. When
+# that fails, BurPi itself and the Android app are still released.
+on:
+  pull_request:
+    paths: ["sailfish/**", ".github/workflows/sailfish.yml"]
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      # Plain git: this repository uses SHA-256 commit ids, which actions/checkout can't fetch.
+      - name: Check out
+        env:
+          REF: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "$REF"
+          git checkout -q FETCH_HEAD
+      # Most Release runs publish nothing (see release.yml); then there is nothing to attach to.
+      - name: Find the release
+        id: tag
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(python3 -c 'import burpi; print(burpi.__version__)')"
+          if ! assets=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'); then
+            echo "$tag isn't released."; echo "SKIP=1" >> "$GITHUB_ENV"
+          elif grep -q '\.rpm$' <<< "$assets"; then
+            echo "$tag already has the Sailfish app."; echo "SKIP=1" >> "$GITHUB_ENV"
+          else
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          fi
+      # The SDK image takes about 18 GB unpacked.
+      - name: Make room for the Sailfish SDK
+        if: env.SKIP != '1'
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Build and check the Sailfish app
+        if: env.SKIP != '1'
+        run: sailfish/build.sh
+      - uses: actions/upload-artifact@v4
+        if: env.SKIP != '1'
+        with:
+          name: burpi-sailfish
+          path: sailfish/RPMS/*.rpm
+
+  attach:
+    needs: build
+    if: needs.build.outputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: burpi-sailfish
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" *.rpm
