@@ -4,8 +4,7 @@ The BurPi app for Sailfish OS does the same as the [Android app](android.md): it
 network, shows the same screens as the touch display, and sends a notification when it's time to
 add hops, when a step needs you, or when a safety fault locks the heaters.
 
-> 🧪 This is a first test version. It has been run against the simulator with Sailfish OS 5.0's own
-> libraries and web engine on a computer, but not on a phone yet. Please
+> 🧪 This is a test version. It works on the Jolla Phone (2026); other phones are untested. Please
 > [report](https://github.com/demo081286/BurPi/issues) what you find.
 
 ## Install
@@ -66,7 +65,8 @@ The script also runs the Jolla Store's
 
 The Sailfish workflow does the same for pull requests that touch `sailfish/`, and attaches the
 packages to every release. The package version comes from `__version__`, but the store only takes
-digits and periods: 0.4.0-beta.10 becomes 0.4.0.10, and 0.4.0 becomes 0.4.0.99.
+three numbers that always go up, so the last one also holds the beta: 0.4.0-beta.11 becomes 0.4.11,
+0.4.0 becomes 0.4.99, and 0.4.1-beta.1 becomes 0.4.101.
 
 ## Jolla Store (maintainers)
 
