@@ -184,19 +184,24 @@ MAX31865, in [hardware.md](hardware.md#wiring-the-pi-bcm-pin-numbers-matching-co
 
 ## Recommended parts
 
-Examples with ratings from the manufacturers' or distributors' pages. Equivalent parts from a known
-brand are fine. We get nothing for listing them, and haven't tested them together.
+Examples you can order from RS, a distributor with shops in many countries. The links go to the UK
+shop. In most countries, searching your local RS shop (such as `no.rs-online.com`) for the stock
+number finds the same product. We checked in December 2026 that each page matches the part, but **not
+that it is in stock**.
+
+Equivalent parts from a known brand are fine. We get nothing for listing these, and haven't tested
+them together. Let the electrician approve the list before you order.
 
 ### On the mains side
 
-| Part | Example | Why this one |
-|---|---|---|
-| RCBO, 2-pole, 16 A, 30 mA, **type A** | [ABB DS201 M B16 A30][rcbo] | Fault current and overload in one unit. On IT/TT supplies, choose one that protects both poles |
-| Contactor K1, **2 normally open (NO) contacts**, 24 V coil | [Finder 22.32.0.024.4320][f22] | 25 A per pole (AC-1), 3 mm contact gap |
-| Auxiliary contact for K1 | [Finder 022.33][f22] | Holds K1 in after Start |
-| SSR, one per element | [Carlo Gavazzi RGC1A60D32KKE][rgc] | Zero-cross, 30 A at 40 °C, built-in heat sink, DIN rail |
-| Pump relay, one per pump | [Finder 38.51.7.024.0050][f38] | Mechanical 6 A relay with 24 V DC coil. Use the normally open contact |
-| Terminals, ferrules, glands, earth bar | Rated for 2.5 mm² and at least 16 A | One gland with strain relief per cable |
+| Part | Product | RS stock no. | Why this one |
+|---|---|---|---|
+| RCBO, 2-pole, 16 A, 30 mA, **type A** | [ABB DS201 M B16 A30](https://uk.rs-online.com/web/p/rcbos/2016959) | 201-6959 | Fault current and overload in one unit |
+| The same for IT/TT supplies | [ABB DS202C B16 A30](https://uk.rs-online.com/web/p/rcbos/7673810) | 767-3810 | Two protected poles: have the electrician confirm. RS is phasing out similar DS202C models, so it may be hard to get |
+| Contactor K1, **2 normally open (NO) contacts**, 24 V coil | [Finder 22.32.0.024.4320](https://uk.rs-online.com/web/p/contactors/7892708) | 789-2708 | 25 A per pole (AC-1), [3 mm contact gap][f22] |
+| Auxiliary contact for K1 | [Finder 022.33](https://uk.rs-online.com/web/p/auxiliary-contacts/7761563) | 776-1563 | 2 NO. Holds K1 in after Start |
+| SSR, one per element | [Carlo Gavazzi RGC1A60D32KKE](https://ie.rs-online.com/web/p/solid-state-relays/2010830) (Irish shop) | 201-0830 | Zero-cross, [30 A at 40 °C][rgc], built-in heat sink |
+| Pump relay, one per pump | [Finder 38.51.7.024.0050](https://uk.rs-online.com/web/p/electromechanical-interface-relays/3864419) | 386-4419 | Mechanical 6 A relay with 24 V DC coil. Use the normally open contact |
 
 **Why the 30 A SSR and not a cheaper 25 A one?** Both carry the load. But in a short circuit, the
 breaker has to trip before the SSR is destroyed. Carlo Gavazzi's [coordination table][rgc] pairs the
@@ -210,20 +215,50 @@ above, so the electrician should confirm the final pair.
 **Avoid** unbranded "SSR-25 DA" and "SSR-40 DA" modules, whose real ratings are unknown, and hobby
 relay boards for the elements. Many of those boards also switch on when the pin is low.
 
+### Cable and connectors
+
+| Part | Product | RS stock no. | Notes |
+|---|---|---|---|
+| Supply cable, 3 × 2.5 mm² with earth | [Lapp H07RN-F 3G2.5](https://uk.rs-online.com/web/p/power-cable/8179006) | 817-9006 | 50 m reel. Buy it by the metre elsewhere if you need less |
+| Element cable, 3 × 2.5 mm² with earth, 180 °C | [Lapp ÖLFLEX HEAT 180 SiHF 3G2.5](https://uk.rs-online.com/web/p/power-cable/7142325) | 714-2325 | Silicone, 50 m reel. For the hot area under the kettle. It is soft, so protect it from sharp edges |
+| Mains plug, blue CEE, 16 A | [ABB 216EP6](https://my.rs-online.com/web/p/industrial-power-connectors/1358536) (Malaysian shop) | 135-8536 | 230 V, 2P+E, IP44 |
+| Matching cable socket | [ABB 216EC6](https://uk.rs-online.com/web/p/industrial-power-connectors/1358538) | 135-8538 | For an extension. The electrician fits a wall socket |
+| 16 A element connector, box side | [Neutrik NAC3FX-W-TOP](https://uk.rs-online.com/web/p/mains-plugs/1974992) | 197-4992 | Female, on the live side. Takes [1.0–2.5 mm²][nacf] |
+| 16 A element connector, kettle side | [Neutrik NAC3MPX-TOP](https://uk.rs-online.com/web/p/industrial-power-connectors/1974993) | 197-4993 | Male panel inlet with flat tabs, for [2.5 mm²][nacm] |
+| Cable gland M20, 10–14 mm | [RS PRO nylon, IP68](https://uk.rs-online.com/web/p/cable-glands/8229638) | 822-9638 | One per cable. Measure the cable first |
+| Ferrules, 2.5 mm² | [RS PRO, 100 pcs](https://uk.rs-online.com/web/p/bootlace-ferrules/1787316) | 178-7316 | For stranded wire in screw terminals |
+| Terminal block | [Phoenix Contact UT 2,5](https://uk.rs-online.com/web/p/din-rail-terminal-blocks/6273737) | 627-3737 | Takes up to 4 mm² |
+| Earth terminal block | [Phoenix Contact UT 2,5-PE](https://uk.rs-online.com/web/p/din-rail-terminal-blocks/6273743) | 627-3743 | Takes up to 4 mm² |
+
+The two Neutrik parts mate with each other. They are our suggestion for replacing a Hirschmann plug
+when you change to 2.5 mm². **Not confirmed:** whether they fit in the space on your machine. Keep them
+away from hot surfaces.
+
 ### On the low-voltage side
 
-| Part | Example | Notes |
-|---|---|---|
-| 24 V DC supply | [Mean Well HDR-15-24][hdr] | 0.63 A, DIN rail. Runs K1, the SSR inputs and the pump relays |
-| Pi supply | Official Raspberry Pi supply | Connect it before K1, so the Pi stays on |
-| Driver | [ULN2803A][uln] | 8 channels, 50 V; 2.4 V on the input is enough for 200 mA, and we need far less |
-| Emergency stop | [Schneider XB4BS8442][estop] | 1 NC contact, turn to release |
-| Start button | 22 mm push button, 1 NO | Any brand that fits the enclosure |
-| Thermal cut-out | See [Safety chain](#safety-chain-24-v-dc) | Must match the machine |
-| PT1000 board (Braumeister) | [Adafruit 3648][ada] | MAX31865 with a 4300 Ω reference resistor |
-| Sensor (BrewZilla, Beer Brew) | Stainless DS18B20 in a thermowell | Or keep the stock sensor, see [sensors.md](sensors.md) |
+| Part | Product | RS stock no. | Notes |
+|---|---|---|---|
+| 24 V DC supply | [Mean Well HDR-15-24](https://uk.rs-online.com/web/p/din-rail-power-supplies/1457862) | 145-7862 | 0.63 A, DIN rail. Runs K1, the SSR inputs and the pump relays |
+| Supply for a Pi 5 | [Raspberry Pi 27 W, EU plug](https://uk.rs-online.com/web/p/raspberry-pi-power-supplies/0219261) | 219-261 | 5.1 V, 5 A. Connect it before K1, so the Pi stays on |
+| Supply for a Pi 4 | Raspberry Pi 15 W USB-C, EU plug | – | 5.1 V, 3 A. RS is dropping it: buy it from a Raspberry Pi reseller |
+| Driver | [ST ULN2803A](https://uk.rs-online.com/web/p/darlington-pairs/1686833) | 168-6833 | 8 channels, 50 V. [2.4 V on the input][uln] is enough for 200 mA, and we need far less |
+| Emergency stop | [Schneider XB4BS8442](https://uk.rs-online.com/web/p/emergency-stop-push-buttons/7951306) | 795-1306 | 1 NC contact, twist to release |
+| Start button | [Schneider XB4BA31](https://uk.rs-online.com/web/p/push-button-complete-units/3308638) | 330-8638 | Green, spring return, 1 NO contact |
+| Thermal cut-out, 120 °C, manual reset | [RS PRO bimetal, NC](https://uk.rs-online.com/web/p/thermostatic-switches/2228261) | 222-8261 | 16 A at 250 V. 120 °C is a starting point: see [Safety chain](#safety-chain-24-v-dc) |
+| PT1000 board (Braumeister) | [Adafruit 3648](https://us.rs-online.com/product/adafruit-industries/3648/72493815/) (US shop) | 72493815 (US) | MAX31865 with 4300 Ω. **Not Adafruit 3328** (RS 288-1850): that is the PT100 version. Easier to find at an [electronics hobby shop][ada] |
+| DS18B20 probe (BrewZilla, Beer Brew) | [Adafruit 642](https://us.rs-online.com/product/adafruit-industries/642/70928405/) (US shop) | 70928405 (US) | Stainless, with heat-resistant PTFE cable. Use it in a thermowell |
+| ADC board, only for a stock NTC sensor | [DFRobot DFR0553](https://za.rs-online.com/web/p/analogue-development-tools/2163761) (South African shop) | 216-3761 | ADS1115. Power it from 3.3 V, see [sensors.md](sensors.md#ntc-thermistor-wiring-ads1115) |
+
+RS also has a cheaper DS18B20 probe, [DFRobot DFR0198](https://uk.rs-online.com/web/p/sensor-development-tools/2049893)
+(204-9893). Its PVC cable should stay below 100 °C, so don't use it where the cable can touch a
+boiling kettle.
 
 ### Enclosure
+
+A 400 × 300 × 200 mm steel box, such as the
+[RS PRO IP66 wall box](https://uk.rs-online.com/web/p/wall-boxes/7755808) (775-5808), is a reasonable
+starting size. Check with the electrician that everything fits with room for cooling, and whether you
+need to order a mounting plate and DIN rail as well.
 
 An SSR gives off roughly 1–1.5 W per amp, so expect 15–20 W of heat at 14 A.
 
@@ -294,7 +329,8 @@ the size printed on the cable). On some machines it may not be possible to chang
 - **Keeping the original cable:** leave it as Speidel made it, with its original plug and length, and
   let it carry only the element or elements it was made for. BurPi doesn't raise that current. The
   electrician must check that the cable and plug are undamaged and don't get hot at full power.
-- **Changing it:** use 2.5 mm² heat-resistant cable, with a 16 A connector that takes 2.5 mm².
+- **Changing it:** use 2.5 mm² heat-resistant cable, with a 16 A connector that takes 2.5 mm²
+  (see [Cable and connectors](#cable-and-connectors)).
 - **All new wiring** (supply cable, control box, any extension of an element cable) is 2.5 mm².
 
 Speidel designed the original cable for the original machine, which is a good reason to trust it at
@@ -446,14 +482,12 @@ Then please [share your machine](retrofit.md#5-share-your-machine): what you mea
 [cable]: https://www.elandcables.com/eland/media/assets/product-pdf/h07rn-f-bs-en-50525-2-21-flexible-rubber-cable.pdf
 [stak]: https://www.belden.com/products/connectors/industrial-connectors/power-connectors/stak-2
 [wd]: https://dri.es/node/5771
+[nacf]: https://docs.rs-online.com/2315/A700000006626468.pdf
+[nacm]: https://docs.rs-online.com/0529/A700000006626472.pdf
 [omron]: https://www.ia.omron.com/product/cautions/18/safety_precautions.html
 [rgc]: https://www.gavazziautomation.com/fileadmin/images/PIM/DATASHEET/ENG/rgc.pdf
 [f22]: https://cdn.findernet.com/app/uploads/T2232_34TEN.pdf
-[f38]: https://uk.rs-online.com/web/p/interface-relay-modules/3864419
-[rcbo]: https://ie.rs-online.com/web/p/rcbos/2016959
-[hdr]: https://uk.rs-online.com/web/p/din-rail-power-supplies/1457862
 [uln]: https://www.onsemi.com/download/data-sheet/pdf/uln2803-d.pdf
-[estop]: https://www.se.com/us/en/product/XB4BS8442
 [ada]: https://www.adafruit.com/products/3648
 [kl35]: https://kegland.eu/products/brewzilla-35l-gen-3-1-1
 [kl65]: https://www.kegland.com.au/brewzilla-65l-gen-3.html
