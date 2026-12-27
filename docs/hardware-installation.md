@@ -65,8 +65,9 @@ The cable is only one part of the circuit. These parts can be weaker than 2.5 mm
 - **C13/C14 mains connectors** (the usual "kettle lead") are rated 10 A. That is too little for every
   machine here except the 20 L Braumeister, which comes close to it. Use a fixed cable through a gland, or a 16 A C19/C20 connector.
 - **Hirschmann STAK connectors**, found on Braumeisters, are rated 16 A but take
-  [at most 1.5 mm²][stak]. Don't force 2.5 mm² into them. The electrician can fit a different 16 A
-  connector, or approve a short 1.5 mm² tail.
+  [at most 1.5 mm²][stak]. This is the only reason 1.5 mm² comes up in this guide. Don't force
+  2.5 mm² into them. Where one cable carries both coils of a 50 L (13.9 A), replace the plug with a
+  16 A connector that takes 2.5 mm². See [current per coil](#current-per-coil-on-the-50-l).
 - **Schuko plugs and sockets** are marked 16 A, but worn contacts get hot after hours at 13–14 A. For
   the 3000 W and 3200 W machines, prefer a blue 16 A CEE (IEC 60309) plug and socket.
 - **Household extension leads.** Speidel allows [at most 3 m of extension cord and no cable
@@ -282,6 +283,24 @@ Parts: 2 SSRs, 1 pump relay, 1 temperature sensor.
 
 ## Braumeister 50 L with two pumps
 
+### Current per coil on the 50 L
+
+The cable size depends on whether each coil has its own cable. This applies to the one-pump machine
+too:
+
+| What the cable carries | At 230 V | At 253 V | Cable to use |
+|---|---|---|---|
+| One 1300 W coil | 5.7 A | 6.2 A | 2.5 mm². 1.5 mm² only if the stock plug is kept |
+| One 1600 W coil | 7.0 A | 7.7 A | 2.5 mm². 1.5 mm² only if the stock plug is kept |
+| One 2000 W coil | 8.7 A | 9.6 A | 2.5 mm². 1.5 mm² only if the stock plug is kept |
+| **Both coils, 3200 W** | **13.9 A** | **15.3 A** | **2.5 mm² and a different 16 A connector** |
+
+1.5 mm² cable is rated [16 A in free air][cable], so with both coils on it there is almost no margin
+left once it is warm or bundled. The supply cable and the wiring in the box carry both coils and are
+always 2.5 mm². With one cable and one SSR per coil, no element cable carries more than one coil.
+
+### Wiring and parts
+
 | | | Source |
 |---|---|---|
 | Elements | 2 heating coils, 3200 W in total | [2017 manual][bm2017] |
@@ -320,7 +339,7 @@ Parts: 2 SSRs (one if there is a single coil), 1 pump relay, 1 MAX31865 board (P
 - **Pump wiring.** Speidel's [controller replacement sheet][ctl1] shows a pump with L, N and earth
   terminals, which suggests a 230 V pump. Confirm it on the label.
 - **Single coil:** leave out SSR 2, remove `heater_2` from the profile and set `heater_1` to 3200 W.
-  One RGC1A60D32KKE can carry the 13.9 A.
+  One RGC1A60D32KKE can carry the 13.9 A. Use 2.5 mm² cable and a connector that takes it.
 - Speidel says its own controller swap may only be done by a certified electrician, and that the
   machine must then be [tested to DIN EN 60335][ctl1]. Ask for the same tests here.
 
@@ -347,7 +366,8 @@ Parts: 1 SSR, 1 pump relay, 1 MAX31865 board (PT1000 version). Leave out SSR 2 a
 - **Pump.** That conversion switches the pump with an SSR. This guide uses a relay with a normally
   open contact instead. If the pump has a speed knob, leave it at Speidel's mark.
 - Speidel asks for [at least a 10 A fuse][bm2017] with an RCD for this size. 16 A is fine with
-  2.5 mm² cable. Its plugs still take at most 1.5 mm².
+  2.5 mm² cable. If you keep the stock heater plug, only the short cable to it is 1.5 mm², and it
+  carries 8.7 A.
 
 ## Beer Brew 30 and 60
 
