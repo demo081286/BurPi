@@ -41,7 +41,14 @@ or from any phone, tablet or PC on your home network.
 |---|---|---|
 | Generic all-in-one, 1 element + pump | [`generic-biab.toml`](config/generic-biab.toml) | The simplest retrofit: one SSR, one relay, one DS18B20 |
 | Generic all-in-one, main + boost element + pump | [`generic-all-in-one.toml`](config/generic-all-in-one.toml) | Many budget brewers split the power over two elements |
-| Speidel Braumeister PLUS 50 L | [`braumeister-plus-50.toml`](config/braumeister-plus-50.toml) | 2 elements, 2 pumps, PT1000 |
+| Speidel Braumeister 50 L, two pumps | [`braumeister-plus-50.toml`](config/braumeister-plus-50.toml) | 2 elements, 2 pumps, PT1000 |
+| Speidel Braumeister PLUS 50 L, one pump | [`braumeister-plus-50-1-pump.toml`](config/braumeister-plus-50-1-pump.toml) | 3.2 kW, 1 pump. Not tested on a machine yet |
+| Speidel Braumeister 20 L | [`braumeister-20.toml`](config/braumeister-20.toml) | 2 kW, 1 pump, PT1000. Not tested on a machine yet |
+| KegLand BrewZilla 35 L Gen 3.1.1 | [`brewzilla-35-gen-3.toml`](config/brewzilla-35-gen-3.toml) | 1900 + 500 W, 1 pump. Not tested on a machine yet |
+| Beer Brew 30 / 60 | [`beer-brew-30.toml`](config/beer-brew-30.toml), [`beer-brew-60.toml`](config/beer-brew-60.toml) | 2.5 / 3 kW, 1 pump. Not tested on a machine yet |
+
+The [hardware installation guide](docs/hardware-installation.md) covers the named machines: parts,
+cable sizes, wiring and tests for a 230 V, 16 A supply.
 
 The [sensor guide](docs/sensors.md#sensors-in-common-brewers) lists the temperature sensors used in
 Braumeister, Brewtools, BrewZilla, Klarstein and other brewers, and how BurPi reads each kind.
@@ -119,6 +126,10 @@ Download the `harbour-burpi` package for your phone from the
 > built or checked by a qualified electrician, always use an RCD (residual current device), and keep a
 > hardware thermal cut-out in series with the elements. BurPi's software checks are a second
 > line of defence, not the first.
+>
+> **The installation must be done by a certified electrician.** BurPi is provided without warranty,
+> and the project is not liable for injury, damage or loss: see the
+> [full notice](docs/hardware-installation.md#read-this-first-certified-electrician-no-liability).
 
 ## Machine profiles
 
@@ -126,7 +137,8 @@ Everything about your hardware lives in one TOML file in `config/`:
 
 - [`generic-biab.toml`](config/generic-biab.toml) — one element, one pump, one DS18B20
 - [`generic-all-in-one.toml`](config/generic-all-in-one.toml) — main + boost element, one pump, one DS18B20
-- [`braumeister-plus-50.toml`](config/braumeister-plus-50.toml) — Speidel Braumeister PLUS 50 L (2 elements, 2 pumps, PT1000)
+- [`braumeister-plus-50.toml`](config/braumeister-plus-50.toml) — Speidel Braumeister 50 L (2 elements, 2 pumps, PT1000)
+- the machines in the [table above](#supported-machines)
 
 A profile lists `sensors`, `actors` (heaters, pumps, other switches) and `kettles` that tie them
 together, plus PID values and safety limits. `pump_max_c` on a kettle stops its pumps at and above

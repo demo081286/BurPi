@@ -9,6 +9,11 @@ the heating element(s), the pump and a temperature sensor to BurPi. The parts ar
 > Always use an RCD, keep the brewer's own thermal cut-out wired in series with the elements, and
 > never work on the machine while it is plugged in.
 
+> 📘 **For a BrewZilla 35 L Gen 3.1.1, a Braumeister 20/50 L or a Beer Brew 30/60**, use the
+> [hardware installation guide](hardware-installation.md): parts with ratings, cable sizes, wiring
+> with a safety contactor, and tests. Its [notice](hardware-installation.md#read-this-first-certified-electrician-no-liability)
+> applies here too: a certified electrician must do the installation, and the project is not liable.
+
 ## 1. Find out what your brewer has
 
 Open the controller housing (unplugged!) and note:
@@ -18,7 +23,7 @@ Open the controller housing (unplugged!) and note:
 | Number of heating elements and their wattage | Rating plate, element labels, the controller's relay outputs | One SSR per element. Set `watts` in the profile |
 | Pump voltage | Pump label: often 230 V AC, sometimes 12 V DC | 230 V: relay or SSR. 12 V: MOSFET module and the 12 V supply |
 | Temperature sensor type | Sensor label, or measure it (below) | Decides the driver |
-| Thermal cut-out | A small round switch on or near the element, wired in series | **Keep it.** It's the last line of defence |
+| Thermal cut-out | A small round switch on or near the element, wired in series | **Keep it.** It's the last line of defence. If its wires go to the controller board instead, it stops working when the board is removed: rewire it as in the [safety chain](hardware-installation.md#safety-chain-24-v-dc) |
 | Earth connection | Green/yellow wire to the kettle body | Must stay connected to the plug's earth |
 
 **Identify the temperature sensor** with a multimeter across its two wires at room temperature
@@ -64,6 +69,8 @@ The pin numbers match [`config/generic-all-in-one.toml`](../config/generic-all-i
 If your machine has one element, leave out SSR 2 and start from
 [`config/generic-biab.toml`](../config/generic-biab.toml).
 
+- An SSR usually fails switched on. A contactor that the thermal cut-out can open is strongly
+  recommended: see [the BurPi control box](hardware-installation.md#the-burpi-control-box).
 - Mount each SSR on a heat sink sized for the element. A 2.5 kW element at 230 V draws about 11 A,
   and an SSR loses roughly 1–1.5 W per amp as heat.
 - Prefer relay boards that are **active high**, or SSRs. Many cheap relay boards switch on when

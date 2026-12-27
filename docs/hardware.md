@@ -6,6 +6,11 @@
 > a hardware over-temperature cut-out wired in series with the elements so the elements switch off
 > even if the Pi, the software or an SSR fails.
 
+> 📘 **For a BrewZilla 35 L Gen 3.1.1, a Braumeister 20/50 L or a Beer Brew 30/60**, use the
+> [hardware installation guide](hardware-installation.md): parts with ratings, cable sizes, wiring
+> with a safety contactor, and tests. Its [notice](hardware-installation.md#read-this-first-certified-electrician-no-liability)
+> applies here too: a certified electrician must do the installation, and the project is not liable.
+
 ## Recommended parts
 
 This is the kit for a typical all-in-one brewer with one or two elements and one pump. The
@@ -29,7 +34,9 @@ here as people build and report back; until then the right-hand column says what
 | RCD (residual current device), 30 mA | 1 | In the house installation or in the box | – |
 | Fuse or MCB | 1 | Sized for the brewer's total current | – |
 
-Keep the brewer's own thermal cut-out wired in series with the elements. If it has none, fit one
+Keep the brewer's own thermal cut-out wired in series with the elements. On some machines it goes to the
+controller board instead and stops working when the board is removed: see the
+[safety chain](hardware-installation.md#safety-chain-24-v-dc). If the brewer has none, fit one
 (a bimetal cut-out around 120–130 °C on the element housing) before using the brewer with BurPi.
 
 ## Speidel Braumeister PLUS 50 L retrofit
@@ -43,7 +50,7 @@ PT1000 temperature sensor in the kettle. The retrofit replaces the original cont
 | Touch display | Official 7" (800×480) or any HDMI/DSI touch screen |
 | MAX31865 breakout, **PT1000 version** | Reference resistor 4300 Ω (PT100 boards use 430 Ω and won't read a PT1000 correctly) |
 | 2 × zero-cross SSR, 25 A, 3–32 V DC input | One per element, **on proper heat sinks**. ~7 A per element |
-| Relay module or 2 small SSRs | For the two 27 W pumps |
+| Relay module or 2 small SSRs | For the two pumps (9 W each in the 2017 manual) |
 | Separate 5 V supply for the Pi | Don't power the Pi from the SSR side |
 | Over-temperature cut-out | Keep the Braumeister's original one in series with the elements if fitted |
 
