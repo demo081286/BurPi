@@ -1,0 +1,118 @@
+name: Docker
+
+# Builds the container image (Dockerfile, docs/docker.md):
+#
+# * For pull requests that touch it: builds it and starts the simulator in it.
+# * After every Release run: publishes ghcr.io/<owner>/burpi for the release that run made, for
+#   64-bit and 32-bit Raspberry Pi OS and for PCs. Tags: the version, "beta" for the newest release
+#   of all and "latest" for the newest stable one.
+#
+# Its own workflow, like sailfish.yml: when Docker Hub or PyPI has a bad day, BurPi is still released.
+# Run it by hand on main to publish the image of the current version again.
+on:
+  pull_request:
+    paths: ["Dockerfile", ".dockerignore", "docker/**", "burpi/**", ".github/workflows/docker.yml"]
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, so an older version can't move the tags after a newer one.
+concurrency:
+  group: docker-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      # Plain git: this repository uses SHA-256 commit ids, which actions/checkout can't fetch.
+      - name: Check out
+        env:
+          REF: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "$REF"
+          git checkout -q FETCH_HEAD
+      # Most Release runs publish nothing (see release.yml); then there is no image to make either.
+      - name: Find the release
+        id: release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 -c 'import burpi; print(burpi.__version__)')
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$version"
+          if [ "$GITHUB_REF_NAME" != "main" ]; then
+            echo "::error::Run this workflow on main, not $GITHUB_REF_NAME"; exit 1
+          elif ! gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null; then
+            echo "v$version isn't released."; echo "SKIP=1" >> "$GITHUB_ENV"
+          elif [ "$GITHUB_EVENT_NAME" = "workflow_run" ] && docker manifest inspect "$image" >/dev/null 2>&1; then
+            echo "$image is already published."; echo "SKIP=1" >> "$GITHUB_ENV"
+          else
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build
+        if: env.SKIP != '1'
+        run: docker build -t burpi .
+      - name: Start the simulator, and stop it again
+        if: env.SKIP != '1'
+        run: |
+          docker run -d --name burpi --read-only --tmpfs /tmp --cap-drop ALL --cap-add DAC_OVERRIDE \
+            -p 127.0.0.1:8080:8080 burpi --sim --speed 30
+          for _ in $(seq 20); do
+            docker exec burpi python -m burpi.container --healthcheck && break
+            sleep 1
+          done
+          curl -fsS http://localhost:8080/api/state | grep -q '"simulate": true'
+          curl -fsS http://localhost:8080/ | grep -qi '<html'
+          docker stop burpi
+          docker logs burpi
+          test "$(docker inspect -f '{{.State.ExitCode}}' burpi)" = 0
+          docker logs burpi 2>&1 | grep -q 'all outputs off'
+      - name: Check the compose file
+        if: env.SKIP != '1'
+        run: BURPI_PROFILE=generic-biab docker compose -f docker/compose.yaml config --quiet
+
+  publish:
+    needs: test
+    if: needs.test.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out
+        env:
+          REF: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}"
+          git fetch -q --depth=1 origin "$REF"
+          git checkout -q FETCH_HEAD
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Build for every platform and publish
+        env:
+          TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.test.outputs.version }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          tags="-t $image:$VERSION -t $image:beta"
+          case "$VERSION" in *-*) ;; *) tags="$tags -t $image:latest" ;; esac
+          docker buildx build --push --platform linux/arm64,linux/arm/v7,linux/amd64 $tags \
+            --annotation "index:org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --annotation "index:org.opencontainers.image.description=BurPi brewery controller for the Raspberry Pi" \
+            --annotation "index:org.opencontainers.image.licenses=MIT" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=$VERSION" .

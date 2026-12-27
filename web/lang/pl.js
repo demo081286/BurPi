@@ -88,6 +88,7 @@ export default {
   update_latest: "Masz najnowszą wersję.", update_none: "Brak wydań w tym kanale.",
   update_error: "Nie można połączyć się z GitHubem. Sprawdź sieć.",
   update_not_installed: "Aktualizacje działają tylko na Pi zainstalowanym przez install.sh.",
+  update_docker: "BurPi działa w Dockerze. Zaktualizuj go na komputerze, na którym działa, gdy nie warzysz: docker compose pull && docker compose up -d",
   update_install: "Aktualizuj do {tag}", update_confirm_title: "Zaktualizować do {tag}?",
   update_confirm_text: "BurPi zostanie pobrany z GitHuba i uruchomi się ponownie. Ekran zniknie na około minutę. Jeśli nowa wersja nie wystartuje, BurPi sam wróci do poprzedniej.",
   update_running: "Aktualizowanie do {tag} …", update_done: "BurPi {tag} działa.",

@@ -1,0 +1,36 @@
+# BurPi on a Raspberry Pi with Docker. Put this file and .env (from .env.example) in a folder and
+# run "docker compose up -d" there. Guide: https://github.com/demo081286/BurPi/blob/main/docs/docker.md
+#
+# Never use "docker kill" or "docker rm -f" on this container: that can leave an element switched on.
+services:
+  burpi:
+    image: ghcr.io/demo081286/burpi:${BURPI_TAG:-latest}
+    container_name: burpi
+    restart: unless-stopped
+    stop_grace_period: 30s
+    # BurPi only answers the local network, so it has to see who is calling. With published ports,
+    # Docker can hide that. Don't replace this with "ports:".
+    network_mode: host
+    environment:
+      BURPI_PROFILE: ${BURPI_PROFILE:?Set BURPI_PROFILE in .env to your machine}
+      TZ: ${TZ:-Etc/UTC}
+    volumes:
+      - ./data:/data   # config.toml (your machine), recipes, brew logs and settings
+    devices:
+      # The Pi's pin header, under both names that the GPIO library may look for.
+      - ${BURPI_GPIOCHIP:-/dev/gpiochip0}:/dev/gpiochip0
+      - ${BURPI_GPIOCHIP:-/dev/gpiochip0}:/dev/gpiochip4
+      # Temperature sensor: DS18B20 needs nothing here. Remove the # for yours.
+      # - /dev/spidev0.0:/dev/spidev0.0   # PT100/PT1000 (MAX31865); spidev0.1 for spi_device = 1
+      # - /dev/i2c-1:/dev/i2c-1           # NTC (ADS1115)
+    # BurPi needs nothing from the system but the devices above and its data folder.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]   # write to ./data also when another user made the folder
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}

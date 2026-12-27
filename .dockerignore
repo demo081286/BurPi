@@ -1,0 +1,8 @@
+*
+!LICENSE
+!burpi
+!web
+!recipes
+!config
+**/__pycache__
+**/*.pyc

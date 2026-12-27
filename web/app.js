@@ -1715,7 +1715,7 @@ function renderUpdate() {
   else if (!upd.latest) parts.push(el("p", { class: "muted small" }, t("update_none")));
   else if (upd.available) {
     if (upd.latest.body) parts.push(el("pre", { class: "release-notes" }, upd.latest.body));
-    if (!upd.can_install) parts.push(el("p", { class: "muted small" }, t("update_not_installed")));
+    if (!upd.can_install) parts.push(el("p", { class: "muted small" }, t(upd.container ? "update_docker" : "update_not_installed")));
     parts.push(el("button", { class: "btn btn-primary", disabled: !upd.can_install || upd.pending,
       onclick: () => installUpdate(upd.latest.tag_name) }, t("update_install", { tag: upd.latest.tag_name })));
   } else parts.push(el("p", { class: "muted small" }, t("update_latest")));

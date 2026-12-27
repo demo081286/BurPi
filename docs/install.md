@@ -1,6 +1,7 @@
 # Installing on a Raspberry Pi
 
 Tested target: Raspberry Pi OS (Bookworm or newer) with desktop, Python 3.11+.
+To run BurPi in a container instead, see [docker.md](docker.md).
 
 ## 1. Install the service
 
@@ -157,6 +158,10 @@ workflow publishes `v0.3.0-beta.1` as a pre-release by itself.
 3. The workflow runs the tests, builds the Android app, creates the tag and publishes the release
    with `BurPi-vX.Y.Z.apk` attached (signing key: [docs/android.md](android.md#signing-key-maintainers)). App stores: [docs/android-stores.md](android-stores.md). Versions with a `-`
    suffix become pre-releases, which only the Beta channel sees.
+
+After each release, the Docker workflow publishes the container image
+([docker.md](docker.md)) as `ghcr.io/demo081286/burpi:<version>`, and moves `beta` or, for a stable
+release, both `beta` and `latest` to it. If it failed, run it again: **Actions > Docker > Run workflow**.
 
 ### Donations
 

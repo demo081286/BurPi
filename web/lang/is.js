@@ -88,6 +88,7 @@ export default {
   update_latest: "Þú ert með nýjustu útgáfuna.", update_none: "Engar útgáfur á þessari rás enn.",
   update_error: "Náði ekki sambandi við GitHub. Athugaðu netið.",
   update_not_installed: "Uppfærslur virka aðeins á Pi sem var sett upp með install.sh.",
+  update_docker: "BurPi keyrir í Docker. Uppfærðu á tölvunni sem það keyrir á, þegar þú ert ekki að brugga: docker compose pull && docker compose up -d",
   update_install: "Uppfæra í {tag}", update_confirm_title: "Uppfæra í {tag}?",
   update_confirm_text: "BurPi er sótt af GitHub og endurræsist. Skjárinn hverfur í um eina mínútu. Ef nýja útgáfan fer ekki í gang snýr BurPi sjálft aftur í þá gömlu.",
   update_running: "Uppfærir í {tag} …", update_done: "BurPi {tag} er í gangi.",

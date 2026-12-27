@@ -88,6 +88,7 @@ export default {
   update_latest: "Máte najnovšiu verziu.", update_none: "V tomto kanáli zatiaľ nie sú žiadne vydania.",
   update_error: "Nedá sa spojiť s GitHubom. Skontrolujte sieť.",
   update_not_installed: "Aktualizácie fungujú len na Pi nainštalovanom pomocou install.sh.",
+  update_docker: "BurPi beží v Dockeri. Aktualizujte ho na počítači, kde beží, keď práve nevaríte: docker compose pull && docker compose up -d",
   update_install: "Aktualizovať na {tag}", update_confirm_title: "Aktualizovať na {tag}?",
   update_confirm_text: "BurPi sa stiahne z GitHubu a reštartuje. Obrazovka asi na minútu zmizne. Ak nová verzia nenabehne, BurPi sa sám vráti k starej.",
   update_running: "Aktualizujem na {tag} …", update_done: "BurPi {tag} beží.",

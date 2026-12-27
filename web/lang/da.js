@@ -88,6 +88,7 @@ export default {
   update_latest: "Du har den nyeste version.", update_none: "Ingen udgivelser i denne kanal endnu.",
   update_error: "Kunne ikke nå GitHub. Tjek netværket.",
   update_not_installed: "Opdateringer virker kun på en Pi, der er installeret med install.sh.",
+  update_docker: "BurPi kører i Docker. Opdater på den computer, den kører på, når du ikke brygger: docker compose pull && docker compose up -d",
   update_install: "Opdatér til {tag}", update_confirm_title: "Opdatér til {tag}?",
   update_confirm_text: "BurPi hentes fra GitHub og genstarter. Skærmen er væk i cirka et minut. Hvis den nye version ikke starter, går BurPi selv tilbage til den gamle.",
   update_running: "Opdaterer til {tag} …", update_done: "BurPi {tag} kører.",
