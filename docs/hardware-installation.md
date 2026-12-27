@@ -57,17 +57,16 @@ close to the limit.
 ### 2.5 mm² cable, and where it isn't enough
 
 Use 2.5 mm² copper for all new wiring that carries element current: supply cable, box wiring, element
-cables and earth. One [H07RN-F datasheet][cable] rates 2.5 mm² at 25 A on single phase and 1.5 mm² at
+cables and earth. The one exception is the short lead to a Hirschmann socket, described below. One [H07RN-F datasheet][cable] rates 2.5 mm² at 25 A on single phase and 1.5 mm² at
 16 A, in free air at 30 °C. Bundled, coiled or warm cable carries less.
 
 The cable is only one part of the circuit. These parts can be weaker than 2.5 mm² cable:
 
 - **C13/C14 mains connectors** (the usual "kettle lead") are rated 10 A. That is too little for every
   machine here except the 20 L Braumeister, which comes close to it. Use a fixed cable through a gland, or a 16 A C19/C20 connector.
-- **Hirschmann STAK connectors**, found on Braumeisters, are rated 16 A but take
-  [at most 1.5 mm²][stak]. The original element cables can be used, but changing to 2.5 mm² is better
-  where it is possible: see [element cables on the Braumeister](#element-cables-on-the-braumeister).
-  Don't force 2.5 mm² into these plugs. Use a different 16 A connector.
+- **Hirschmann connectors**, found on Braumeisters, are rated 16 A but take
+  [at most 1.5 mm²][stak]. Don't cut them off and don't force 2.5 mm² into them. Give the BurPi box
+  matching sockets instead: see [plug-in connection](#plug-in-connection-on-the-braumeister).
 - **Schuko plugs and sockets** are marked 16 A, but worn contacts get hot after hours at 13–14 A. For
   the 3000 W and 3200 W machines, prefer a blue 16 A CEE (IEC 60309) plug and socket.
 - **Household extension leads.** Speidel allows [at most 3 m of extension cord and no cable
@@ -184,10 +183,11 @@ MAX31865, in [hardware.md](hardware.md#wiring-the-pi-bcm-pin-numbers-matching-co
 
 ## Recommended parts
 
-Examples you can order from RS, a distributor with shops in many countries. The links go to the UK
-shop. In most countries, searching your local RS shop (such as `no.rs-online.com`) for the stock
-number finds the same product. We checked in December 2026 that each page matches the part, but **not
-that it is in stock**.
+Examples you can order from shops in the EU. Most links go to the Irish RS shop, which is in English.
+In other countries, search your local RS shop (such as `de.rs-online.com`, or `no.rs-online.com` in
+Norway) for the stock number. We checked in December 2026 that the linked pages match the parts,
+except where the table says otherwise, but **stock changes**. Outside Europe, search for the
+manufacturer's part number at a local supplier, and check that it suits your mains voltage.
 
 Equivalent parts from a known brand are fine. We get nothing for listing these, and haven't tested
 them together. Let the electrician approve the list before you order.
@@ -196,12 +196,12 @@ them together. Let the electrician approve the list before you order.
 
 | Part | Product | RS stock no. | Why this one |
 |---|---|---|---|
-| RCBO, 2-pole, 16 A, 30 mA, **type A** | [ABB DS201 M B16 A30](https://uk.rs-online.com/web/p/rcbos/2016959) | 201-6959 | Fault current and overload in one unit |
-| The same for IT/TT supplies | [ABB DS202C B16 A30](https://uk.rs-online.com/web/p/rcbos/7673810) | 767-3810 | Two protected poles: have the electrician confirm. RS is phasing out similar DS202C models, so it may be hard to get |
-| Contactor K1, **2 normally open (NO) contacts**, 24 V coil | [Finder 22.32.0.024.4320](https://uk.rs-online.com/web/p/contactors/7892708) | 789-2708 | 25 A per pole (AC-1), [3 mm contact gap][f22] |
-| Auxiliary contact for K1 | [Finder 022.33](https://uk.rs-online.com/web/p/auxiliary-contacts/7761563) | 776-1563 | 2 NO. Holds K1 in after Start |
-| SSR, one per element | [Carlo Gavazzi RGC1A60D32KKE](https://ie.rs-online.com/web/p/solid-state-relays/2010830) (Irish shop) | 201-0830 | Zero-cross, [30 A at 40 °C][rgc], built-in heat sink |
-| Pump relay, one per pump | [Finder 38.51.7.024.0050](https://uk.rs-online.com/web/p/electromechanical-interface-relays/3864419) | 386-4419 | Mechanical 6 A relay with 24 V DC coil. Use the normally open contact |
+| RCBO, 2-pole, 16 A, 30 mA, **type A** | [ABB DS201 M B16 A30](https://ie.rs-online.com/web/p/rcbos/2016959) | 201-6959 | Fault current and overload in one unit |
+| The same for IT/TT supplies | [ABB DS202C B16 A30](https://ie.rs-online.com/web/p/rcbos/7673810) | 767-3810 | Two protected poles: have the electrician confirm. Link not checked on the Irish shop. RS is phasing out similar models. [Elektrika][ds202] in Latvia also lists it |
+| Contactor K1, **2 normally open (NO) contacts**, 24 V coil | [Finder 22.32.0.024.4320](https://ie.rs-online.com/web/p/contactors/7892708) | 789-2708 | 25 A per pole (AC-1), [3 mm contact gap][f22] |
+| Auxiliary contact for K1 | [Finder 022.33](https://ie.rs-online.com/web/p/auxiliary-contacts/7761563) | 776-1563 | 2 NO. Holds K1 in after Start |
+| SSR, one per element | [Carlo Gavazzi RGC1A60D32KKE](https://ie.rs-online.com/web/p/solid-state-relays/2010830) | 201-0830 | Zero-cross, [30 A at 40 °C][rgc], built-in heat sink |
+| Pump relay, one per pump | [Finder 38.51.7.024.0050](https://ie.rs-online.com/web/p/electromechanical-interface-relays/3864419) | 386-4419 | Mechanical 6 A relay with 24 V DC coil. Use the normally open contact |
 
 **Why the 30 A SSR and not a cheaper 25 A one?** Both carry the load. But in a short circuit, the
 breaker has to trip before the SSR is destroyed. Carlo Gavazzi's [coordination table][rgc] pairs the
@@ -219,46 +219,43 @@ relay boards for the elements. Many of those boards also switch on when the pin 
 
 | Part | Product | RS stock no. | Notes |
 |---|---|---|---|
-| Supply cable, 3 × 2.5 mm² with earth | [Lapp H07RN-F 3G2.5](https://uk.rs-online.com/web/p/power-cable/8179006) | 817-9006 | 50 m reel. Buy it by the metre elsewhere if you need less |
-| Element cable, 3 × 2.5 mm² with earth, 180 °C | [Lapp ÖLFLEX HEAT 180 SiHF 3G2.5](https://uk.rs-online.com/web/p/power-cable/7142325) | 714-2325 | Silicone, 50 m reel. For the hot area under the kettle. It is soft, so protect it from sharp edges |
-| Mains plug, blue CEE, 16 A | [ABB 216EP6](https://my.rs-online.com/web/p/industrial-power-connectors/1358536) (Malaysian shop) | 135-8536 | 230 V, 2P+E, IP44 |
-| Matching cable socket | [ABB 216EC6](https://uk.rs-online.com/web/p/industrial-power-connectors/1358538) | 135-8538 | For an extension. The electrician fits a wall socket |
-| 16 A element connector, box side | [Neutrik NAC3FX-W-TOP](https://uk.rs-online.com/web/p/mains-plugs/1974992) | 197-4992 | Female, on the live side. Takes [1.0–2.5 mm²][nacf] |
-| 16 A element connector, kettle side | [Neutrik NAC3MPX-TOP](https://uk.rs-online.com/web/p/industrial-power-connectors/1974993) | 197-4993 | Male panel inlet with flat tabs, for [2.5 mm²][nacm] |
-| Cable gland M20, 10–14 mm | [RS PRO nylon, IP68](https://uk.rs-online.com/web/p/cable-glands/8229638) | 822-9638 | One per cable. Measure the cable first |
-| Ferrules, 2.5 mm² | [RS PRO, 100 pcs](https://uk.rs-online.com/web/p/bootlace-ferrules/1787316) | 178-7316 | For stranded wire in screw terminals |
-| Terminal block | [Phoenix Contact UT 2,5](https://uk.rs-online.com/web/p/din-rail-terminal-blocks/6273737) | 627-3737 | Takes up to 4 mm² |
-| Earth terminal block | [Phoenix Contact UT 2,5-PE](https://uk.rs-online.com/web/p/din-rail-terminal-blocks/6273743) | 627-3743 | Takes up to 4 mm² |
+| Supply cable, 3 × 2.5 mm² with earth | [Lapp H07RN-F 3G2.5](https://ie.rs-online.com/web/p/power-cable/8179006) | 817-9006 | 50 m reel. [Conrad][conrad] sells it by the metre |
+| Element cable, 3 × 2.5 mm² with earth, 180 °C | [Lapp ÖLFLEX HEAT 180 SiHF 3G2.5](https://ie.rs-online.com/web/p/power-cable/7142325) | 714-2325 | Silicone, 50 m reel. [TME][tme] sells shorter lengths. For the hot area under the kettle. It is soft, so protect it from sharp edges |
+| Mains plug, blue CEE, 16 A | [ABB 216EP6](https://ie.rs-online.com/web/p/industrial-power-connectors/1358536) | 135-8536 | 230 V, 2P+E, IP44 |
+| Matching cable socket | [ABB 216EC6](https://ie.rs-online.com/web/p/industrial-power-connectors/1358538) | 135-8538 | For an extension. The electrician fits a wall socket |
+| Cable gland M20, 10–14 mm | [RS PRO nylon, IP68](https://ie.rs-online.com/web/p/cable-glands/8229638) | 822-9638 | One per cable. Measure the cable first |
+| Ferrules, 2.5 mm² | [RS PRO, 100 pcs](https://ie.rs-online.com/web/p/bootlace-ferrules/1787316) | 178-7316 | For stranded wire in screw terminals |
+| Terminal block | [Phoenix Contact UT 2,5](https://ie.rs-online.com/web/p/din-rail-terminal-blocks/6273737) | 627-3737 | Takes up to 4 mm² |
+| Earth terminal block | [Phoenix Contact UT 2,5-PE](https://ie.rs-online.com/web/p/din-rail-terminal-blocks/6273743) | 627-3743 | Takes up to 4 mm² |
 
-The two Neutrik parts mate with each other. They are our suggestion for replacing a Hirschmann plug
-when you change to 2.5 mm². **Not confirmed:** whether they fit in the space on your machine. Keep them
-away from hot surfaces.
+For a Braumeister, add the [Hirschmann sockets](#plug-in-connection-on-the-braumeister). The element
+cable in this table is for the other machines.
 
 ### On the low-voltage side
 
 | Part | Product | RS stock no. | Notes |
 |---|---|---|---|
-| 24 V DC supply | [Mean Well HDR-15-24](https://uk.rs-online.com/web/p/din-rail-power-supplies/1457862) | 145-7862 | 0.63 A, DIN rail. Runs K1, the SSR inputs and the pump relays |
-| Supply for a Pi 5 | [Raspberry Pi 27 W, EU plug](https://uk.rs-online.com/web/p/raspberry-pi-power-supplies/0219261) | 219-261 | 5.1 V, 5 A. Connect it before K1, so the Pi stays on |
-| Supply for a Pi 4 | Raspberry Pi 15 W USB-C, EU plug | – | 5.1 V, 3 A. RS is dropping it: buy it from a Raspberry Pi reseller |
-| Driver | [ST ULN2803A](https://uk.rs-online.com/web/p/darlington-pairs/1686833) | 168-6833 | 8 channels, 50 V. [2.4 V on the input][uln] is enough for 200 mA, and we need far less |
-| Emergency stop | [Schneider XB4BS8442](https://uk.rs-online.com/web/p/emergency-stop-push-buttons/7951306) | 795-1306 | 1 NC contact, twist to release |
-| Start button | [Schneider XB4BA31](https://uk.rs-online.com/web/p/push-button-complete-units/3308638) | 330-8638 | Green, spring return, 1 NO contact |
-| Thermal cut-out, 120 °C, manual reset | [RS PRO bimetal, NC](https://uk.rs-online.com/web/p/thermostatic-switches/2228261) | 222-8261 | 16 A at 250 V. 120 °C is a starting point: see [Safety chain](#safety-chain-24-v-dc) |
-| PT1000 board (Braumeister) | [Adafruit 3648](https://us.rs-online.com/product/adafruit-industries/3648/72493815/) (US shop) | 72493815 (US) | MAX31865 with 4300 Ω. **Not Adafruit 3328** (RS 288-1850): that is the PT100 version. Easier to find at an [electronics hobby shop][ada] |
-| DS18B20 probe (BrewZilla, Beer Brew) | [Adafruit 642](https://us.rs-online.com/product/adafruit-industries/642/70928405/) (US shop) | 70928405 (US) | Stainless, with heat-resistant PTFE cable. Use it in a thermowell |
-| ADC board, only for a stock NTC sensor | [DFRobot DFR0553](https://za.rs-online.com/web/p/analogue-development-tools/2163761) (South African shop) | 216-3761 | ADS1115. Power it from 3.3 V, see [sensors.md](sensors.md#ntc-thermistor-wiring-ads1115) |
+| 24 V DC supply | [Mean Well HDR-15-24](https://ie.rs-online.com/web/p/din-rail-power-supplies/1457862) | 145-7862 | 0.63 A, DIN rail. Runs K1, the SSR inputs and the pump relays |
+| Supply for a Pi 5 | [Raspberry Pi 27 W, EU plug](https://ie.rs-online.com/web/p/raspberry-pi-power-supplies/0219261) | 219-261 | 5.1 V, 5 A. Connect it before K1, so the Pi stays on |
+| Supply for a Pi 4 | [Raspberry Pi 15 W USB-C, EU plug][kiwipsu] (Kiwi Electronics, NL) | – | 5.1 V, 3 A. Connect it before K1 too |
+| Driver | [ST ULN2803A](https://ie.rs-online.com/web/p/darlington-pairs/1686833) | 168-6833 | 8 channels, 50 V. [2.4 V on the input][uln] is enough for 200 mA, and we need far less |
+| Emergency stop | [Schneider XB4BS8442](https://ie.rs-online.com/web/p/emergency-stop-push-buttons/7951306) | 795-1306 | 1 NC contact, twist to release |
+| Start button | [Schneider XB4BA31](https://ie.rs-online.com/web/p/push-button-complete-units/3308638) | 330-8638 | Green, spring return, 1 NO contact |
+| Thermal cut-out, 120 °C, manual reset | [RS PRO bimetal, NC](https://ie.rs-online.com/web/p/thermostatic-switches/2228261) | 222-8261 | 16 A at 250 V. 120 °C is a starting point: see [Safety chain](#safety-chain-24-v-dc) |
+| PT1000 board (Braumeister) | [Adafruit 3648][berry] (BerryBase, DE) | – | MAX31865 with 4300 Ω. **Not Adafruit 3328** (RS 288-1850): that is the PT100 version. Out of stock when we checked |
+| DS18B20 probe (BrewZilla, Beer Brew) | [Adafruit 642][kiwiprobe] (Kiwi Electronics, NL) | – | Heat-resistant PTFE cable. Use it in a thermowell. Out of stock when we checked |
+| ADC board, only for a stock NTC sensor | [DFRobot DFR0553](https://ie.rs-online.com/web/p/analogue-development-tools/2163761) | 216-3761 | ADS1115. Power it from 3.3 V, see [sensors.md](sensors.md#ntc-thermistor-wiring-ads1115) |
 
-RS also has a cheaper DS18B20 probe, [DFRobot DFR0198](https://uk.rs-online.com/web/p/sensor-development-tools/2049893)
+RS also has a cheaper DS18B20 probe, [DFRobot DFR0198](https://ie.rs-online.com/web/p/sensor-development-tools/2049893)
 (204-9893). Its PVC cable should stay below 100 °C, so don't use it where the cable can touch a
 boiling kettle.
 
 ### Enclosure
 
 A 400 × 300 × 200 mm steel box, such as the
-[RS PRO IP66 wall box](https://uk.rs-online.com/web/p/wall-boxes/7755808) (775-5808), is a reasonable
+[RS PRO IP66 wall box](https://ie.rs-online.com/web/p/wall-boxes/7755808) (775-5808), is a reasonable
 starting size. Check with the electrician that everything fits with room for cooling, and whether you
-need to order a mounting plate and DIN rail as well.
+need to order DIN rail as well. This one comes with a mounting plate.
 
 An SSR gives off roughly 1–1.5 W per amp, so expect 15–20 W of heat at 14 A.
 
@@ -318,26 +315,75 @@ Parts: 2 SSRs, 1 pump relay, 1 temperature sensor.
 
 ## Braumeister 50 L with two pumps
 
-### Element cables on the Braumeister
+### Plug-in connection on the Braumeister
 
 This applies to every Braumeister in this guide.
 
-**The original element cables can be used, but changing to 2.5 mm² is better where it is possible.**
-We don't know how the cables are fixed to the elements, or their size (**not confirmed**: look for
-the size printed on the cable). On some machines it may not be possible to change them.
+**Leave Speidel's cables and plugs as they are.** Put matching sockets on the BurPi box, wired to the
+SSRs and pump relays inside. The machine then plugs into BurPi the way it plugs into the original
+controller, and you can go back by moving the plugs.
 
-- **Keeping the original cable:** leave it as Speidel made it, with its original plug and length, and
-  let it carry only the element or elements it was made for. BurPi doesn't raise that current. The
-  electrician must check that the cable and plug are undamaged and don't get hot at full power.
-- **Changing it:** use 2.5 mm² heat-resistant cable, with a 16 A connector that takes 2.5 mm²
-  (see [Cable and connectors](#cable-and-connectors)).
-- **All new wiring** (supply cable, control box, any extension of an element cable) is 2.5 mm².
+| Machine's plug | Socket on the BurPi box | RS stock no. | Wired to |
+|---|---|---|---|
+| Heater | [Hirschmann STAKAP 200](https://ie.rs-online.com/web/p/industrial-power-connectors/1559480) (932 045-106) | 155-9480 | SSR output, the other supply conductor from K1, earth |
+| Pump, one socket each | [Hirschmann STAKAP 2](https://ie.rs-online.com/web/p/industrial-power-connectors/1902392) (930 329-106) | 190-2392 | Pump relay's normally open contact, the other supply conductor from K1, earth |
+| Sensor | [Binder 99-0406-00-03](https://ie.rs-online.com/web/p/industrial-circular-connectors/1902450), a cable connector | 190-2450 | MAX31865 board |
+| – | [Hirschmann STASI 2](https://ie.rs-online.com/web/p/mains-connector-accessories/1685653) locking clip, one per mains socket | 168-5653 | Holds the plug in place |
 
-Speidel designed the original cable for the original machine, which is a good reason to trust it at
-its original load. The machine's CE marking does not cover the converted machine, so it doesn't
-replace the electrician's check.
+**Check your plugs before you order.** The types come from a [conversion of a 2015 20 L
+machine][cbpi], which used the cable versions
+[STAK 200](https://ie.rs-online.com/web/p/industrial-power-connectors/1559474) and
+[STAK 2](https://ie.rs-online.com/web/p/industrial-power-connectors/1685593). We chose the panel
+versions because they need no loose cable, and the cable versions only accept thin cable (up to
+6.5 mm outside). The type is **not confirmed** for the 50 L, and newer
+machines may have something else. If so, look for the maker's name and part number on the plug and
+buy its counterpart. If the cable has no plug, ask the electrician to fit a 16 A pair.
 
-Current, to compare with the cable you find:
+- **The live side must be the socket.** All these mains parts are sockets, so no live pins are exposed
+  when the machine is unplugged. Never put a plug with pins on the BurPi side.
+- **Lead inside the box.** The socket terminals take at most 1.5 mm². Run 2.5 mm² up to the SSR and
+  terminal blocks, then a short, heat-resistant 1.5 mm² lead to the socket. The electrician must
+  confirm that the RCBO and SSR are suitable for that lead.
+- **Keep them dry.** The STAKAP 200 is only [IP20][stakap], with no protection against water, even in
+  an IP66 box. Place the box where steam, splashes and spills can't reach the sockets, or have the
+  electrician add a cover.
+- **Pins.** Before wiring a socket, the electrician must measure which pins go to the element, the
+  pump and earth on your machine. Don't assume that the write-up matches it.
+- **Don't mix them up.** The pump socket has no coding, so the heater plug may fit in it. That would
+  put up to 13.9 A through a 6 A pump relay. Label every plug and socket clearly.
+- **Never plug or unplug under load.** The connectors [aren't made for it][stakap]. Press the
+  emergency stop and unplug the box from the wall first. Lock every plug with its clip.
+- **One heater plug means one SSR.** If a single plug feeds both coils of a 50 L, BurPi can't switch
+  them separately. Leave out SSR 2, remove `heater_2` from the profile and set `heater_1` to the
+  total power. With two heater plugs, use two sockets and two SSRs.
+- **Earth.** The same write-up found an earth connection only in the pump plug. If yours is the same,
+  run a separate earth wire from the box to a bolt on the kettle, chosen by the electrician. That
+  leaves the original cable untouched. It must be fitted whenever BurPi is connected.
+- **Thermal cut-out.** If you fit one to the kettle, give its two wires their own small low-voltage
+  connector.
+
+#### Going back to the original controller
+
+Keep the original controller unmodified, somewhere dry.
+
+1. Press the emergency stop, unplug the BurPi box from the wall and let the kettle cool.
+2. Move the heater, pump and sensor plugs to the original controller, and lock them.
+3. Leave the added earth wire and thermal cut-out on the kettle. The original controller doesn't use
+   that cut-out, so it gives no protection there.
+4. Test with water before you brew. Do the same when you change back to BurPi.
+
+Ask the electrician to confirm that you may do this swap yourself.
+
+#### Is the original cable thick enough?
+
+The original cables can be used for the load they were made for. BurPi doesn't raise that current. We
+haven't confirmed their size: look for it on the cable. The electrician must check that cable and
+plug are undamaged and don't get hot at full power. A 2.5 mm² cable would have more margin, but it
+doesn't fit these connectors, so changing it means giving up the easy way back.
+
+Speidel designed the cable for the original machine, which is a good reason to trust it at its
+original load. The machine's CE marking does not cover the converted machine, so it doesn't replace
+the electrician's check.
 
 | What the cable carries | At 230 V | At 253 V |
 |---|---|---|
@@ -346,8 +392,9 @@ Current, to compare with the cable you find:
 | One 2000 W coil | 8.7 A | 9.6 A |
 | Both coils of a 50 L, 3200 W | 13.9 A | 15.3 A |
 
-For comparison, one datasheet rates 1.5 mm² cable at [16 A in free air][cable] and 2.5 mm² at 25 A.
-If a single 1.5 mm² cable carries both coils, the margin is small, so change that one if you can.
+For comparison, one datasheet rates 1.5 mm² cable at [16 A in free air][cable], and the connectors
+are rated 16 A. If one cable and plug carry both coils, the margin is small: check them for heat
+after the first hour at full power, and regularly after that.
 
 ### Wiring and parts
 
@@ -359,13 +406,11 @@ If a single 1.5 mm² cable carries both coils, the margin is small, so change th
 | Thermal cut-out | **Not confirmed**: look for one, fit one if missing | |
 | Profile | [`braumeister-plus-50.toml`](../config/braumeister-plus-50.toml) | |
 
-Parts: 2 SSRs, 2 pump relays, 1 MAX31865 board (PT1000 version).
+Parts: 2 SSRs (one if there is a single heater plug), 2 pump relays, 1 MAX31865 board (PT1000
+version), and the [matching sockets](#plug-in-connection-on-the-braumeister).
 
-- **Connectors.** A [CraftBeerPi conversion of a 20 L Braumeister][cbpi] plugs into the stock cables
-  with a Hirschmann STAK 200 (heater), a STAK 2 (pump) and a Binder 99-0406-00-03 (sensor). That lets
-  you keep the kettle side unchanged. **Not confirmed** for the 50 L.
-- **Earth.** The same write-up found an earth connection only in the pump plug, and strongly
-  recommends an earth wire from the heater plug to the kettle too. Check it on your machine.
+- **Connectors and earth.** See [plug-in connection](#plug-in-connection-on-the-braumeister). The
+  connector types and the number of heater plugs are **not confirmed** for the 50 L.
 - **Coil power.** The two coils may differ: Speidel sells a [1.3 kW][coil50] and a [2 kW][coil2050]
   spare coil for this size. Measure both and set `watts`. The profile assumes 1600 W each, which
   gives the right total.
@@ -382,14 +427,17 @@ Parts: 2 SSRs, 2 pump relays, 1 MAX31865 board (PT1000 version).
 | Thermal cut-out | **Not confirmed**: look for one, fit one if missing | |
 | Profile | [`braumeister-plus-50-1-pump.toml`](../config/braumeister-plus-50-1-pump.toml) | |
 
-Parts: 2 SSRs (one if there is a single coil), 1 pump relay, 1 MAX31865 board (PT1000 version).
+Parts: 2 SSRs (one if there is a single coil or heater plug), 1 pump relay, 1 MAX31865 board (PT1000
+version), and the [matching sockets](#plug-in-connection-on-the-braumeister) if your machine has
+plugs.
 
 - **Pump speed** is set with a [knob on the pump][bmde]. BurPi only switches the pump on and off, so
   leave the knob at Speidel's mark. Don't use an SSR or a dimmer to control the speed.
 - **Pump wiring.** Speidel's [controller replacement sheet][ctl1] shows a pump with L, N and earth
   terminals, which suggests a 230 V pump. Confirm it on the label.
-- **Single coil:** leave out SSR 2, remove `heater_2` from the profile and set `heater_1` to 3200 W.
-  One RGC1A60D32KKE can carry the 13.9 A. See [element cables](#element-cables-on-the-braumeister).
+- **Single coil or heater plug:** leave out SSR 2, remove `heater_2` from the profile and set `heater_1` to 3200 W.
+  One RGC1A60D32KKE can carry the 13.9 A. See
+  [the original cable](#is-the-original-cable-thick-enough).
 - Speidel says its own controller swap may only be done by a certified electrician, and that the
   machine must then be [tested to DIN EN 60335][ctl1]. Ask for the same tests here.
 
@@ -407,17 +455,15 @@ Speidel's sizes are 10, 20, 50 L and up. We found no 25 L model: the 20 L is the
 | Profile | [`braumeister-20.toml`](../config/braumeister-20.toml) | |
 
 Parts: 1 SSR, 1 pump relay, 1 MAX31865 board (PT1000 version). Leave out SSR 2 and pump relay 2.
+Add the [matching sockets](#plug-in-connection-on-the-braumeister).
 
-- **Connectors.** This is the size used in the [CraftBeerPi conversion][cbpi] (a 2015 machine). It
-  plugs into the stock cables with a Hirschmann STAK 200 (heater), a STAK 2 (pump) and a Binder
-  99-0406-00-03 (sensor), so the kettle side can stay as it is. Newer machines may differ.
-- **Earth.** It found an earth connection only in the pump plug, and strongly recommends an earth wire
-  from the heater plug to the kettle. Check it on your machine.
+- **Connectors and earth.** This is the size used in the [CraftBeerPi conversion][cbpi] (a 2015
+  machine). See [plug-in connection](#plug-in-connection-on-the-braumeister).
 - **Pump.** That conversion switches the pump with an SSR. This guide uses a relay with a normally
   open contact instead. If the pump has a speed knob, leave it at Speidel's mark.
 - Speidel asks for [at least a 10 A fuse][bm2017] with an RCD for this size. 16 A is fine with
   2.5 mm² cable. The original heater cable can be used: see
-  [element cables](#element-cables-on-the-braumeister).
+  [the original cable](#is-the-original-cable-thick-enough).
 
 ## Beer Brew 30 and 60
 
@@ -481,14 +527,18 @@ Then please [share your machine](retrofit.md#5-share-your-machine): what you mea
 [it-net]: https://industrialmonitordirect.com/blogs/knowledgebase/norway-230v-it-supply-vs-400v-3-phase-transformer-solution
 [cable]: https://www.elandcables.com/eland/media/assets/product-pdf/h07rn-f-bs-en-50525-2-21-flexible-rubber-cable.pdf
 [stak]: https://www.belden.com/products/connectors/industrial-connectors/power-connectors/stak-2
+[stakap]: https://www.belden.com/products/connectors/industrial-connectors/power-connectors/stakap-200
 [wd]: https://dri.es/node/5771
-[nacf]: https://docs.rs-online.com/2315/A700000006626468.pdf
-[nacm]: https://docs.rs-online.com/0529/A700000006626472.pdf
+[ds202]: https://www.elektrika.lv/en/automatics-and-control/breakers-and-din-modular-devices/leakage-protection/abb-2p-b16-30ma-residual-current-breaker-with-2csr252140r1165
+[conrad]: https://www.conrad.com/en/p/lapp-1600118-1-rubber-flexible-cable-h07rn-f-3-g-2-5-mm-3-g-2-5-mm-black-sold-per-metre-600562.html
+[tme]: https://www.tme.eu/en/details/heat180sihf-3g2.5/silicone-cables-multicore/lapp/0046020/
+[kiwipsu]: https://www.kiwi-electronics.com/en/brand-raspberry-pi/raspberry-pi-4-usb-c-power-supply-black-eu-4270
+[kiwiprobe]: https://www.kiwi-electronics.com/en/high-temp-waterproof-ds18b20-digital-temperature-sensor-plus-resistor-1431
+[berry]: https://www.berrybase.de/adafruit-pt1000-rtd-temperatursensor-verstaerker-max31865
 [omron]: https://www.ia.omron.com/product/cautions/18/safety_precautions.html
 [rgc]: https://www.gavazziautomation.com/fileadmin/images/PIM/DATASHEET/ENG/rgc.pdf
 [f22]: https://cdn.findernet.com/app/uploads/T2232_34TEN.pdf
 [uln]: https://www.onsemi.com/download/data-sheet/pdf/uln2803-d.pdf
-[ada]: https://www.adafruit.com/products/3648
 [kl35]: https://kegland.eu/products/brewzilla-35l-gen-3-1-1
 [kl65]: https://www.kegland.com.au/brewzilla-65l-gen-3.html
 [klman]: https://cdn.shopify.com/s/files/1/0094/8192/files/BrewZilla_35L_-_Instruction_Manual.pdf
