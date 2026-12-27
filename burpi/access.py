@@ -7,6 +7,8 @@ Three checks run on every request:
 1. **Client address** - only loopback and private/link-local addresses
    (192.168.x.x, 10.x.x.x, 172.16-31.x.x, fe80::, fd00::/8 ...), plus any
    extra networks listed in ``[security] allowed_networks`` (e.g. a VPN).
+   In a container, ``BURPI_REFUSE_CLIENTS`` names Docker's own gateway, which stands in for
+   callers from anywhere (set by burpi/container.py); it is refused whatever the lists say.
 2. **Host header** - blocks DNS rebinding, where a web page on the internet
    points its own domain at the Pi's address. Allowed: IP addresses,
    ``localhost``, the Pi's hostname, ``*.local`` / ``*.lan`` / ``*.home.arpa``
@@ -21,6 +23,7 @@ Three checks run on every request:
 from __future__ import annotations
 
 import ipaddress
+import os
 import socket
 from urllib.parse import urlparse
 
@@ -50,6 +53,7 @@ class AccessPolicy:
     def __init__(self, cfg: dict | None = None):
         cfg = cfg or {}
         self.networks = [ipaddress.ip_network(n, strict=False) for n in cfg.get("allowed_networks", [])]
+        self.refused = {ipaddress.ip_address(a) for a in os.environ.get("BURPI_REFUSE_CLIENTS", "").split()}
         hostname = socket.gethostname().lower()
         self.hosts = {"localhost", hostname, hostname.split(".")[0]}
         self.hosts.update(h.lower().rstrip(".") for h in cfg.get("allowed_hosts", []))
@@ -61,6 +65,8 @@ class AccessPolicy:
             return False
         if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
             ip = ip.ipv4_mapped
+        if ip in self.refused:
+            return False
         if ip.is_loopback or ip.is_link_local or (ip.is_private and not ip.is_unspecified):
             return True
         return any(ip in n for n in self.networks)

@@ -101,6 +101,9 @@ sudo ./deploy/install.sh config/generic-all-in-one.toml
 Then see [docs/install.md](docs/install.md) for kiosk mode (full-screen Chromium on the touch display)
 and [docs/retrofit.md](docs/retrofit.md) for wiring.
 
+**Docker** instead? There is an image for the Pi and for PCs, see [docs/docker.md](docs/docker.md). To
+look at the simulator: `docker run --rm -p 127.0.0.1:8080:8080 ghcr.io/demo081286/burpi:beta --sim --speed 30`
+
 ## Android app
 
 **[Add BurPi to Obtainium](docs/android.md#obtainium-recommended)** to get the app and its updates
