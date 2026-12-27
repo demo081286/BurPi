@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import time
 import urllib.request
@@ -89,6 +90,11 @@ class Updater:
         """True when BurPi runs from the release layout that the updater manages."""
         return (self.install_root / "current").is_symlink()
 
+    @staticmethod
+    def in_container() -> bool:
+        """True in the Docker image, where a new version is a new image (docs/docker.md)."""
+        return os.environ.get("BURPI_CONTAINER") == "1"
+
     def status(self) -> dict | None:
         try:
             return json.loads(self.status_path.read_text(encoding="utf-8"))
@@ -117,7 +123,8 @@ class Updater:
         if channel not in CHANNELS:
             raise ValueError(f"Channel must be one of {', '.join(CHANNELS)}")
         out = {"current": __version__, "channel": channel, "repo": self.repo,
-               "can_install": self.enabled and self.installed(), "latest": None,
+               "can_install": self.enabled and self.installed(),
+               "container": self.in_container(), "latest": None,
                "available": False, "pending": self.pending(), "status": self.status(), "error": None}
         try:
             latest = pick_latest(self.releases(force), channel)
@@ -168,6 +175,8 @@ class Updater:
         """Ask the root updater to install ``tag``. The caller checks that nothing is heating."""
         if not self.enabled:
             raise ValueError("Updates are turned off in the profile ([update] enabled = false)")
+        if self.in_container():
+            raise ValueError("BurPi runs in Docker. Update it with: docker compose pull && docker compose up -d")
         if not self.installed():
             raise ValueError("Updates only work on a Pi installed with deploy/install.sh")
         if not is_valid_tag(tag):

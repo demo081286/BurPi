@@ -88,6 +88,7 @@ export default {
   update_latest: "Sinulla on uusin versio.", update_none: "Tällä kanavalla ei ole vielä julkaisuja.",
   update_error: "GitHubiin ei saatu yhteyttä. Tarkista verkko.",
   update_not_installed: "Päivitykset toimivat vain Pi:ssä, joka on asennettu install.sh:lla.",
+  update_docker: "BurPi toimii Dockerissa. Päivitä se tietokoneella, jossa se toimii, kun et ole panemassa: docker compose pull && docker compose up -d",
   update_install: "Päivitä versioon {tag}", update_confirm_title: "Päivitetäänkö versioon {tag}?",
   update_confirm_text: "BurPi ladataan GitHubista ja käynnistyy uudelleen. Näyttö on pimeänä noin minuutin. Jos uusi versio ei käynnisty, BurPi palaa itsestään vanhaan.",
   update_running: "Päivitetään versioon {tag} …", update_done: "BurPi {tag} on käynnissä.",
