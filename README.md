@@ -43,6 +43,7 @@ or from any phone, tablet or PC on your home network.
 | Generic all-in-one, main + boost element + pump | [`generic-all-in-one.toml`](config/generic-all-in-one.toml) | Many budget brewers split the power over two elements |
 | Speidel Braumeister 50 L, two pumps | [`braumeister-plus-50.toml`](config/braumeister-plus-50.toml) | 2 elements, 2 pumps, PT1000 |
 | Speidel Braumeister PLUS 50 L, one pump | [`braumeister-plus-50-1-pump.toml`](config/braumeister-plus-50-1-pump.toml) | 3.2 kW, 1 pump. Not tested on a machine yet |
+| Speidel Braumeister 20 L | [`braumeister-20.toml`](config/braumeister-20.toml) | 2 kW, 1 pump, PT1000. Not tested on a machine yet |
 | KegLand BrewZilla 35 L Gen 3.1.1 | [`brewzilla-35-gen-3.toml`](config/brewzilla-35-gen-3.toml) | 1900 + 500 W, 1 pump. Not tested on a machine yet |
 | Beer Brew 30 / 60 | [`beer-brew-30.toml`](config/beer-brew-30.toml), [`beer-brew-60.toml`](config/beer-brew-60.toml) | 2.5 / 3 kW, 1 pump. Not tested on a machine yet |
 

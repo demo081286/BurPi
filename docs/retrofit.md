@@ -9,7 +9,7 @@ the heating element(s), the pump and a temperature sensor to BurPi. The parts ar
 > Always use an RCD, keep the brewer's own thermal cut-out wired in series with the elements, and
 > never work on the machine while it is plugged in.
 
-> 📘 **For a BrewZilla 35 L Gen 3.1.1, a Braumeister 50 L or a Beer Brew 30/60**, use the
+> 📘 **For a BrewZilla 35 L Gen 3.1.1, a Braumeister 20/50 L or a Beer Brew 30/60**, use the
 > [hardware installation guide](hardware-installation.md): parts with ratings, cable sizes, wiring
 > with a safety contactor, and tests. Its [notice](hardware-installation.md#read-this-first-certified-electrician-no-liability)
 > applies here too: a certified electrician must do the installation, and the project is not liable.

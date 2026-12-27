@@ -5,6 +5,7 @@ How to put BurPi in place of the stock controller on these machines:
 - [KegLand BrewZilla 35 L Gen 3.1.1](#brewzilla-35-l-gen-311)
 - [Speidel Braumeister 50 L with two pumps](#braumeister-50-l-with-two-pumps)
 - [Speidel Braumeister PLUS 50 L with one pump](#braumeister-plus-50-l-with-one-pump)
+- [Speidel Braumeister 20 L](#braumeister-20-l)
 - [Beer Brew 30 and 60](#beer-brew-30-and-60)
 
 For another machine, read the shared chapters here together with the general
@@ -40,6 +41,7 @@ Every example assumes one 230 V, 16 A circuit that the brewer has to itself.
 
 | Machine | Rated heating power | Current at 230 V | Current at 253 V (+10 %) | On 16 A |
 |---|---|---|---|---|
+| Braumeister 20 L | 2000 W | 8.7 A | 9.6 A | OK |
 | BrewZilla 35 L Gen 3.1.1 | 1900 + 500 W | 10.4 A | 11.5 A | OK |
 | Beer Brew 30 | 2500 W | 10.9 A | 12.0 A | OK |
 | Beer Brew 60 | 3000 W | 13.0 A | 14.3 A | OK, nothing else on the circuit |
@@ -60,8 +62,8 @@ cables and earth. One [H07RN-F datasheet][cable] rates 2.5 mm² at 25 A on singl
 
 The cable is only one part of the circuit. These parts can be weaker than 2.5 mm² cable:
 
-- **C13/C14 mains connectors** (the usual "kettle lead") are rated 10 A, too little for every machine
-  here at 230 V. Use a fixed cable through a gland, or a 16 A C19/C20 connector.
+- **C13/C14 mains connectors** (the usual "kettle lead") are rated 10 A. That is too little for every
+  machine here except the 20 L Braumeister, which comes close to it. Use a fixed cable through a gland, or a 16 A C19/C20 connector.
 - **Hirschmann STAK connectors**, found on Braumeisters, are rated 16 A but take
   [at most 1.5 mm²][stak]. Don't force 2.5 mm² into them. The electrician can fit a different 16 A
   connector, or approve a short 1.5 mm² tail.
@@ -84,7 +86,7 @@ phases. A Schuko plug can also be turned around. So never treat the "N" wire as 
 
 ## The BurPi control box
 
-All four machines use the same box. Only the number of SSRs, pump relays and the sensor change.
+All the machines use the same box. Only the number of SSRs, pump relays and the sensor change.
 
 ![Wiring overview: mains, safety chain and Pi outputs](img/wiring-overview.svg)
 
@@ -104,6 +106,39 @@ Why it is built this way:
 
 > **Press Stop in BurPi before you press Start on the box.** If BurPi is asking for heat when K1
 > closes, the elements come on at once.
+
+### Everything normally open
+
+**Rule: the elements and pumps have power only while something actively holds them on.** Use the
+normally open (NO) contacts of K1, its auxiliary contact and every pump relay. On a relay with both
+kinds, use the pair marked NO (usually 11 and 14), never NC (12). The emergency stop and the thermal cut-out are the other
+way round, normally closed, so a press, a trip or a broken wire opens the chain.
+
+An SSR has no normally open contact. It is off without a signal, but can fail switched on. That is why
+K1, a real contactor with normally open contacts, sits in front of every SSR.
+
+| What happens | What removes the heat |
+|---|---|
+| Power cut | K1 drops out, and stays out until someone presses Start |
+| 24 V supply fails, or a wire in the safety chain breaks | K1 drops out |
+| Pi loses power or restarts | The driver inputs go low: SSRs and pump relays switch off |
+| BurPi crashes or hangs | systemd stops it within about 10 seconds and switches every output off |
+| An SSR fails switched on | The thermal cut-out opens K1, or someone presses the emergency stop |
+| **The whole Pi freezes with an output on** | The hardware watchdog below. If that fails too, the thermal cut-out or the emergency stop |
+
+The last row matters because normally open contacts alone don't help there: a frozen Pi can keep its
+pin high, and that holds the SSR on. Turn on the Pi's [hardware watchdog][wd], which restarts a frozen
+Pi:
+
+```bash
+sudo mkdir -p /etc/systemd/system.conf.d
+printf '[Manager]\nRuntimeWatchdogSec=10\n' | sudo tee /etc/systemd/system.conf.d/watchdog.conf
+sudo reboot
+systemctl show -p RuntimeWatchdogUSec    # after the restart: should show 10s
+```
+
+K1 stays closed in the rows where only the outputs switch off. After a restart BurPi comes back paused
+with the heaters off.
 
 ### Safety chain (24 V DC)
 
@@ -156,10 +191,10 @@ brand are fine. We get nothing for listing them, and haven't tested them togethe
 | Part | Example | Why this one |
 |---|---|---|
 | RCBO, 2-pole, 16 A, 30 mA, **type A** | [ABB DS201 M B16 A30][rcbo] | Fault current and overload in one unit. On IT/TT supplies, choose one that protects both poles |
-| Contactor K1, 2 NO, 24 V coil | [Finder 22.32.0.024.4320][f22] | 25 A per pole (AC-1), 3 mm contact gap |
+| Contactor K1, **2 normally open (NO) contacts**, 24 V coil | [Finder 22.32.0.024.4320][f22] | 25 A per pole (AC-1), 3 mm contact gap |
 | Auxiliary contact for K1 | [Finder 022.33][f22] | Holds K1 in after Start |
 | SSR, one per element | [Carlo Gavazzi RGC1A60D32KKE][rgc] | Zero-cross, 30 A at 40 °C, built-in heat sink, DIN rail |
-| Pump relay, one per pump | [Finder 38.51.7.024.0050][f38] | Mechanical 6 A relay with 24 V DC coil |
+| Pump relay, one per pump | [Finder 38.51.7.024.0050][f38] | Mechanical 6 A relay with 24 V DC coil. Use the normally open contact |
 | Terminals, ferrules, glands, earth bar | Rated for 2.5 mm² and at least 16 A | One gland with strain relief per cable |
 
 **Why the 30 A SSR and not a cheaper 25 A one?** Both carry the load. But in a short circuit, the
@@ -289,6 +324,31 @@ Parts: 2 SSRs (one if there is a single coil), 1 pump relay, 1 MAX31865 board (P
 - Speidel says its own controller swap may only be done by a certified electrician, and that the
   machine must then be [tested to DIN EN 60335][ctl1]. Ask for the same tests here.
 
+## Braumeister 20 L
+
+Speidel's sizes are 10, 20, 50 L and up. We found no 25 L model: the 20 L is the one that holds
+[up to 25 L][bm2017], so this chapter covers it.
+
+| | | Source |
+|---|---|---|
+| Element | One heating coil, 2000 W | [2017 manual][bm2017], [2020 manual][bm2020] |
+| Pump | One: 9 W, or 27 W on the newer PLUS | [2017 manual][bm2017], [2020 manual][bm2020] |
+| Sensor | PT1000, 2-wire | [CraftBeerPi example][cbpi] |
+| Thermal cut-out | **Not confirmed**: look for one, fit one if missing | |
+| Profile | [`braumeister-20.toml`](../config/braumeister-20.toml) | |
+
+Parts: 1 SSR, 1 pump relay, 1 MAX31865 board (PT1000 version). Leave out SSR 2 and pump relay 2.
+
+- **Connectors.** This is the size used in the [CraftBeerPi conversion][cbpi] (a 2015 machine). It
+  plugs into the stock cables with a Hirschmann STAK 200 (heater), a STAK 2 (pump) and a Binder
+  99-0406-00-03 (sensor), so the kettle side can stay as it is. Newer machines may differ.
+- **Earth.** It found an earth connection only in the pump plug, and strongly recommends an earth wire
+  from the heater plug to the kettle. Check it on your machine.
+- **Pump.** That conversion switches the pump with an SSR. This guide uses a relay with a normally
+  open contact instead. If the pump has a speed knob, leave it at Speidel's mark.
+- Speidel asks for [at least a 10 A fuse][bm2017] with an RCD for this size. 16 A is fine with
+  2.5 mm² cable. Its plugs still take at most 1.5 mm².
+
 ## Beer Brew 30 and 60
 
 | | Beer Brew 30 | Beer Brew 60 | Source |
@@ -331,7 +391,8 @@ For the electrician. Stop at the first failure.
 5. K1 stays off until Start is pressed, and doesn't come back by itself after a power cut.
 6. The emergency stop opens K1. So does disconnecting one wire of the thermal cut-out.
 7. In BurPi, each element and pump output switches the right SSR or relay. None switches on while the
-   Pi starts, restarts or is shut down.
+   Pi starts, restarts or is shut down, and all of them switch off if you unplug the Pi's supply while
+   they are on.
 8. Unplugging the sensor makes BurPi lock the heaters within a few seconds.
 
 **With water in the kettle**
@@ -350,6 +411,7 @@ Then please [share your machine](retrofit.md#5-share-your-machine): what you mea
 [it-net]: https://industrialmonitordirect.com/blogs/knowledgebase/norway-230v-it-supply-vs-400v-3-phase-transformer-solution
 [cable]: https://www.elandcables.com/eland/media/assets/product-pdf/h07rn-f-bs-en-50525-2-21-flexible-rubber-cable.pdf
 [stak]: https://www.belden.com/products/connectors/industrial-connectors/power-connectors/stak-2
+[wd]: https://dri.es/node/5771
 [omron]: https://www.ia.omron.com/product/cautions/18/safety_precautions.html
 [rgc]: https://www.gavazziautomation.com/fileadmin/images/PIM/DATASHEET/ENG/rgc.pdf
 [f22]: https://cdn.findernet.com/app/uploads/T2232_34TEN.pdf

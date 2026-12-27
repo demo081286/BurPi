@@ -6,7 +6,7 @@
 > a hardware over-temperature cut-out wired in series with the elements so the elements switch off
 > even if the Pi, the software or an SSR fails.
 
-> 📘 **For a BrewZilla 35 L Gen 3.1.1, a Braumeister 50 L or a Beer Brew 30/60**, use the
+> 📘 **For a BrewZilla 35 L Gen 3.1.1, a Braumeister 20/50 L or a Beer Brew 30/60**, use the
 > [hardware installation guide](hardware-installation.md): parts with ratings, cable sizes, wiring
 > with a safety contactor, and tests. Its [notice](hardware-installation.md#read-this-first-certified-electrician-no-liability)
 > applies here too: a certified electrician must do the installation, and the project is not liable.

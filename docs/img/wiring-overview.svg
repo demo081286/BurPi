@@ -17,7 +17,7 @@
 <text x="265.0" y="185" text-anchor="middle" font-size="13" fill="#475569">16 A, 30 mA, A</text>
 <rect x="460" y="130" width="130" height="80" rx="8" fill="#fff" stroke="#334155" stroke-width="2"/>
 <text x="525.0" y="166" text-anchor="middle" font-weight="600">Contactor K1</text>
-<text x="525.0" y="185" text-anchor="middle" font-size="13" fill="#475569">2 poles, 25 A</text>
+<text x="525.0" y="185" text-anchor="middle" font-size="13" fill="#475569">2 NO, 25 A</text>
 <polyline points="370,150 370,290" fill="none" stroke="#b45309" stroke-width="3"/>
 <circle cx="370" cy="150" r="5" fill="#b45309"/>
 <polyline points="410,190 410,290" fill="none" stroke="#1d4ed8" stroke-width="3"/>
@@ -50,10 +50,10 @@
 <circle cx="1150" cy="380" r="5" fill="#1d4ed8"/>
 <rect x="710" y="348" width="140" height="64" rx="8" fill="#fff" stroke="#334155" stroke-width="2"/>
 <text x="780.0" y="376" text-anchor="middle" font-weight="600">Pump relay</text>
-<text x="780.0" y="395" text-anchor="middle" font-size="13" fill="#475569">6 A</text>
+<text x="780.0" y="395" text-anchor="middle" font-size="13" fill="#475569">6 A, NO contact</text>
 <rect x="920" y="348" width="150" height="64" rx="8" fill="#fff" stroke="#334155" stroke-width="2"/>
 <text x="995.0" y="376" text-anchor="middle" font-weight="600">Pump</text>
-<text x="995.0" y="395" text-anchor="middle" font-size="13" fill="#475569">one relay per pump</text>
+<text x="995.0" y="395" text-anchor="middle" font-size="13" fill="#475569">one relay each</text>
 <polyline points="93,210 93,410 560,410" fill="none" stroke="#15803d" stroke-width="3"/>
 <text x="105" y="402" text-anchor="start" font-size="13" fill="#15803d" >Protective earth (PE)</text>
 <rect x="300" y="378" width="260" height="64" rx="8" fill="#fff" stroke="#15803d" stroke-width="2"/>

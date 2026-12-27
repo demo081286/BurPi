@@ -13,7 +13,7 @@ GUIDE = Path(__file__).resolve().parent.parent / "docs" / "hardware-installation
 GUIDE_PINS = {"heater": [17, 27], "pump": [22, 23]}
 # Rated heating power from the manufacturers (sources in the guide).
 RATED_W = {"brewzilla-35-gen-3": 2400, "braumeister-plus-50": 3200, "braumeister-plus-50-1-pump": 3200,
-           "beer-brew-30": 2500, "beer-brew-60": 3000}
+           "braumeister-20": 2000, "beer-brew-30": 2500, "beer-brew-60": 3000}
 
 
 @pytest.mark.parametrize("path", PROFILES, ids=lambda p: p.stem)
