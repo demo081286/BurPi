@@ -1,0 +1,381 @@
+# Hardware installation guide
+
+How to put BurPi in place of the stock controller on these machines:
+
+- [KegLand BrewZilla 35 L Gen 3.1.1](#brewzilla-35-l-gen-311)
+- [Speidel Braumeister 50 L with two pumps](#braumeister-50-l-with-two-pumps)
+- [Speidel Braumeister PLUS 50 L with one pump](#braumeister-plus-50-l-with-one-pump)
+- [Beer Brew 30 and 60](#beer-brew-30-and-60)
+
+For another machine, read the shared chapters here together with the general
+[retrofit guide](retrofit.md).
+
+## Read this first: certified electrician, no liability
+
+> ⚠️ **The installation must be done by a certified electrician.** This applies to everything in
+> this guide that carries mains voltage: opening the machine, building the control box, connecting
+> it, testing it, and any later change. In Norway, use a company listed in *Elvirksomhetsregisteret*.
+> Under the Norwegian rules, people who repair electrical equipment need a relevant trade
+> certificate ([DSB guidance, § 8][dsb]). Other countries have their own rules.
+>
+> **No liability.** This guide, the machine profiles and the BurPi software are provided "as is",
+> without warranty of any kind. To the fullest extent permitted by law, the BurPi project, its
+> authors and its contributors are not liable for any injury, death, fire, damage to property or
+> equipment, lost beer, lost warranty or insurance cover, or any other loss that comes from using
+> them, or from errors or omissions in them. You use them at your own risk. See also the
+> [license](../LICENSE).
+>
+> **You are changing an approved appliance.** Expect the manufacturer's warranty and the machine's
+> CE conformity not to cover it any more. The electrician who does the work decides how it is built
+> and tested, and local regulations always win over this guide.
+
+This guide is information for that electrician and for planning and buying parts. **Nobody has
+reported building these exact designs yet.** They come from manuals and datasheets, not from a
+tested machine. Anything we could not confirm is marked **Not confirmed**: check it on the machine
+before relying on it.
+
+## The supply: 1-phase, 230 V, 16 A
+
+Every example assumes one 230 V, 16 A circuit that the brewer has to itself.
+
+| Machine | Rated heating power | Current at 230 V | Current at 253 V (+10 %) | On 16 A |
+|---|---|---|---|---|
+| BrewZilla 35 L Gen 3.1.1 | 1900 + 500 W | 10.4 A | 11.5 A | OK |
+| Beer Brew 30 | 2500 W | 10.9 A | 12.0 A | OK |
+| Beer Brew 60 | 3000 W | 13.0 A | 14.3 A | OK, nothing else on the circuit |
+| Braumeister 50 L | 3200 W | 13.9 A | 15.3 A | OK, nothing else on the circuit |
+
+The pumps, the Pi and the control supply add less than 0.5 A in total. The 253 V column assumes that
+the element is rated at 230 V, so its current follows the voltage. That leaves the 50 L Braumeister
+close to the limit.
+
+**The 65 L BrewZilla does not fit.** Its [three elements add up to 3500 W][kl65], which is 15.2 A at
+230 V and 16.7 A at 253 V. Leave the 500 W element disconnected, or use a larger circuit.
+
+### 2.5 mm² cable, and where it isn't enough
+
+Use 2.5 mm² copper for everything that carries element current: supply cable, box wiring, element
+cables and earth. One [H07RN-F datasheet][cable] rates 2.5 mm² at 25 A on single phase and 1.5 mm² at
+16 A, in free air at 30 °C. Bundled, coiled or warm cable carries less.
+
+The cable is only one part of the circuit. These parts can be weaker than 2.5 mm² cable:
+
+- **C13/C14 mains connectors** (the usual "kettle lead") are rated 10 A, too little for every machine
+  here at 230 V. Use a fixed cable through a gland, or a 16 A C19/C20 connector.
+- **Hirschmann STAK connectors**, found on Braumeisters, are rated 16 A but take
+  [at most 1.5 mm²][stak]. Don't force 2.5 mm² into them. The electrician can fit a different 16 A
+  connector, or approve a short 1.5 mm² tail.
+- **Schuko plugs and sockets** are marked 16 A, but worn contacts get hot after hours at 13–14 A. For
+  the 3000 W and 3200 W machines, prefer a blue 16 A CEE (IEC 60309) plug and socket.
+- **Household extension leads.** Speidel allows [at most 3 m of extension cord and no cable
+  reel][bm2020].
+
+Use 0.5–0.75 mm² wire for the 24 V control circuits and the sensor.
+
+### Both conductors may be live
+
+Many Norwegian homes have a 230 V **IT** supply [with no neutral][it-net]: the 230 V is between two
+phases. A Schuko plug can also be turned around. So never treat the "N" wire as safe:
+
+- Disconnect **both** conductors, with a 2-pole RCBO and a 2-pole contactor.
+- An SSR switches only one conductor. With the SSR off, the element can still be live to earth.
+- On an IT or TT supply, the electrician must choose an RCBO with overcurrent protection in both
+  poles.
+
+## The BurPi control box
+
+All four machines use the same box. Only the number of SSRs, pump relays and the sensor change.
+
+![Wiring overview: mains, safety chain and Pi outputs](img/wiring-overview.svg)
+
+Why it is built this way:
+
+- **An SSR usually fails switched on.** Omron says short-circuit failure is the
+  [main failure mode][omron] and asks for a contactor or breaker that removes the load when it
+  happens. BurPi can't switch off a shorted SSR. The contactor **K1** can.
+- **The thermal cut-out opens K1.** That works even if the Pi, BurPi and an SSR have all failed. The
+  cut-out carries only the coil current (about 0.1 A), not the element current.
+- **K1 stays off until someone presses Start.** It holds itself in through an auxiliary contact, so
+  heating doesn't return by itself after a power cut or when the cut-out cools down.
+- **A driver chip (ULN2803A) sits between the Pi and the 24 V side.** The recommended SSR needs
+  4–32 V on its input, which a 3.3 V pin can't give. The driver is off while its input is low or open.
+- **The Pi stays on when K1 opens**, so the screen still works. The Pi can't see that K1 is open: if
+  it is heating, BurPi reports "no temperature rise" after about 10 minutes.
+
+> **Press Stop in BurPi before you press Start on the box.** If BurPi is asking for heat when K1
+> closes, the elements come on at once.
+
+### Safety chain (24 V DC)
+
+```
++24 V ─► emergency stop (NC) ─► thermal cut-out (NC) ─┬─► Start button (NO) ──┬─► K1 coil ─► 0 V
+                                                      └─► K1 auxiliary (NO) ──┘
+```
+
+If the machine has more than one cut-out, wire them in series.
+
+**Find out how the stock cut-out is wired before you remove the controller:**
+
+| Stock wiring | What to do |
+|---|---|
+| In series with the element's mains wire | Leave it exactly as it is, and add a second cut-out for the K1 chain |
+| To low-voltage terminals on the controller board (BrewZilla 3.1.1) | **It does nothing once the board is gone.** Move it to the K1 chain |
+| None, or you can't tell | Fit a new one for the K1 chain |
+
+Check with a multimeter that it is closed when cold. A new cut-out must sit on the element plate or
+housing, be rated for the temperature there, and open well before anything is damaged. Around
+120–130 °C is a common starting point, but the electrician must choose it for the actual machine.
+Prefer a type with manual reset.
+
+### Pi connections
+
+BCM pin numbers, the same in every profile in this guide:
+
+| Function | Pi pin | ULN2803A | Goes to |
+|---|---|---|---|
+| Element 1 | GPIO17 (pin 11) | IN1 → OUT1 | SSR 1, A2− |
+| Element 2 | GPIO27 (pin 13) | IN2 → OUT2 | SSR 2, A2− |
+| Pump 1 | GPIO22 (pin 15) | IN3 → OUT3 | Pump relay 1, coil − |
+| Pump 2 | GPIO23 (pin 16) | IN4 → OUT4 | Pump relay 2, coil − |
+| Ground | GND (pin 6) | GND | 0 V of the 24 V supply |
+| – | – | COM | +24 V |
+
+A1+ on each SSR and coil + on each pump relay go to +24 V. The driver sinks current when the pin is
+high, so keep BurPi's default `active_high = true`.
+
+**Never connect 24 V to a Pi pin.** Sensor wiring is in [sensors.md](sensors.md) and, for the
+MAX31865, in [hardware.md](hardware.md#wiring-the-pi-bcm-pin-numbers-matching-configbraumeister-plus-50toml).
+
+## Recommended parts
+
+Examples with ratings from the manufacturers' or distributors' pages. Equivalent parts from a known
+brand are fine. We get nothing for listing them, and haven't tested them together.
+
+### On the mains side
+
+| Part | Example | Why this one |
+|---|---|---|
+| RCBO, 2-pole, 16 A, 30 mA, **type A** | [ABB DS201 M B16 A30][rcbo] | Fault current and overload in one unit. On IT/TT supplies, choose one that protects both poles |
+| Contactor K1, 2 NO, 24 V coil | [Finder 22.32.0.024.4320][f22] | 25 A per pole (AC-1), 3 mm contact gap |
+| Auxiliary contact for K1 | [Finder 022.33][f22] | Holds K1 in after Start |
+| SSR, one per element | [Carlo Gavazzi RGC1A60D32KKE][rgc] | Zero-cross, 30 A at 40 °C, built-in heat sink, DIN rail |
+| Pump relay, one per pump | [Finder 38.51.7.024.0050][f38] | Mechanical 6 A relay with 24 V DC coil |
+| Terminals, ferrules, glands, earth bar | Rated for 2.5 mm² and at least 16 A | One gland with strain relief per cable |
+
+**Why the 30 A SSR and not a cheaper 25 A one?** Both carry the load. But in a short circuit, the
+breaker has to trip before the SSR is destroyed. Carlo Gavazzi's [coordination table][rgc] pairs the
+RGC..32 with an ABB S201-B16 breaker (2.5 mm² wire, at least 3 m from breaker to load and back). For
+the RGC..25, the largest B-curve breaker listed is 13 A. The table covers those MCBs, not the RCBO
+above, so the electrician should confirm the final pair.
+
+**Why a mechanical relay for the pump?** The pumps use 6–27 W, only 0.03–0.12 A. The SSR above needs
+[at least 0.5 A][rgc] to work properly, and leaks a little when off.
+
+**Avoid** unbranded "SSR-25 DA" and "SSR-40 DA" modules, whose real ratings are unknown, and hobby
+relay boards for the elements. Many of those boards also switch on when the pin is low.
+
+### On the low-voltage side
+
+| Part | Example | Notes |
+|---|---|---|
+| 24 V DC supply | [Mean Well HDR-15-24][hdr] | 0.63 A, DIN rail. Runs K1, the SSR inputs and the pump relays |
+| Pi supply | Official Raspberry Pi supply | Connect it before K1, so the Pi stays on |
+| Driver | [ULN2803A][uln] | 8 channels, 50 V; 2.4 V on the input is enough for 200 mA, and we need far less |
+| Emergency stop | [Schneider XB4BS8442][estop] | 1 NC contact, turn to release |
+| Start button | 22 mm push button, 1 NO | Any brand that fits the enclosure |
+| Thermal cut-out | See [Safety chain](#safety-chain-24-v-dc) | Must match the machine |
+| PT1000 board (Braumeister) | [Adafruit 3648][ada] | MAX31865 with a 4300 Ω reference resistor |
+| Sensor (BrewZilla, Beer Brew) | Stainless DS18B20 in a thermowell | Or keep the stock sensor, see [sensors.md](sensors.md) |
+
+### Enclosure
+
+An SSR gives off roughly 1–1.5 W per amp, so expect 15–20 W of heat at 14 A.
+
+- Mount the SSRs upright on the DIN rail with the free space the datasheet asks for.
+- Check the temperature inside the closed box after an hour at full power. The SSR's 30 A rating is
+  for 40 °C, and drops above that.
+- Keep mains and low-voltage wiring apart, with a partition or separate ducts.
+- Earth the box if it is metal, and always earth the kettle.
+- Put the box beside or above the kettle, away from steam and spills, with the glands facing down.
+
+## Before you remove the stock controller
+
+1. Unplug the machine. Photograph the wiring, the rating plate and the pump label.
+2. Label every wire. **Don't trust the colours.**
+3. Measure each element, disconnected at both ends. The resistance tells you its power:
+
+   | Element at 230 V | 500 W | 1000 W | 1300 W | 1500 W | 1900 W | 2000 W | 3000 W | 3200 W |
+   |---|---|---|---|---|---|---|---|---|
+   | Resistance | 106 Ω | 53 Ω | 41 Ω | 35 Ω | 28 Ω | 26 Ω | 18 Ω | 17 Ω |
+
+4. Read the pump's voltage from its label. The pump relay is for a 230 V AC pump. A low-voltage pump
+   needs its own supply.
+5. [Identify the sensor](sensors.md#identify-a-sensor).
+6. Find the thermal cut-out and note which of the three ways it is wired.
+
+## BrewZilla 35 L Gen 3.1.1
+
+| | | Source |
+|---|---|---|
+| Elements | 1900 W + 500 W, switched separately | [KegLand][kl35] |
+| Pump | One, 220–240 V | [Replacement pump][klpump] |
+| Sensor | NTC thermistor, values **not confirmed** | [Board instructions][klboard], [spare part][klntc] |
+| Thermal cut-out | Goes to the controller board, not in series with the elements | [Board instructions][klboard] |
+| Profile | [`brewzilla-35-gen-3.toml`](../config/brewzilla-35-gen-3.toml) | |
+
+KegLand's drawing of the 3.1/3.1.1 power board gives these terminals, numbered as in the drawing:
+
+| Terminals | Stock function | With BurPi |
+|---|---|---|
+| 4, 3 | Thermal cut-out | **K1 safety chain**, in series with the emergency stop |
+| 2, 1 | Thermistor | Not used with a DS18B20, or to an ADS1115 |
+| 9, 8 | Heating elements | One to SSR 1 (1900 W), the other to SSR 2 (500 W). Measure to see which is which |
+| 5 | AC live | From K1, pole 1 |
+| 6 | AC neutral | From K1, pole 2 |
+| 7 | Common | Trace it before use: **not confirmed** which loads share it |
+
+Parts: 2 SSRs, 1 pump relay, 1 temperature sensor.
+
+- **The cut-out is the trap on this machine.** Its two wires go to low-voltage terminals. If you
+  remove the board and leave them hanging, the machine has no dry-boil protection. Its contact rating
+  is not published. If it isn't marked for at least 24 V DC and 0.1 A, fit a new one.
+- **Scorching.** KegLand says to use [only the 500 W element][klman] while the malt pipe is in,
+  because the 1900 W element may scorch. BurPi gives all elements in a kettle the same power
+  percentage and can't yet pick one per step. To follow KegLand's advice, add a switch rated for the
+  current in the 1900 W element's circuit, and switch it off during the mash.
+- If the pump has its own switch, leave it on so that BurPi controls the pump.
+
+## Braumeister 50 L with two pumps
+
+| | | Source |
+|---|---|---|
+| Elements | 2 heating coils, 3200 W in total | [2017 manual][bm2017] |
+| Pumps | 2 × 9 W (2 × 23 W on [early machines][bm2007]) | [2017 manual][bm2017] |
+| Sensor | PT1000, 2-wire | [CraftBeerPi example][cbpi] (on a 20 L) |
+| Thermal cut-out | **Not confirmed**: look for one, fit one if missing | |
+| Profile | [`braumeister-plus-50.toml`](../config/braumeister-plus-50.toml) | |
+
+Parts: 2 SSRs, 2 pump relays, 1 MAX31865 board (PT1000 version).
+
+- **Connectors.** A [CraftBeerPi conversion of a 20 L Braumeister][cbpi] plugs into the stock cables
+  with a Hirschmann STAK 200 (heater), a STAK 2 (pump) and a Binder 99-0406-00-03 (sensor). That lets
+  you keep the kettle side unchanged. **Not confirmed** for the 50 L.
+- **Earth.** The same write-up found an earth connection only in the pump plug, and strongly
+  recommends an earth wire from the heater plug to the kettle too. Check it on your machine.
+- **Coil power.** The two coils may differ: Speidel sells a [1.3 kW][coil50] and a [2 kW][coil2050]
+  spare coil for this size. Measure both and set `watts`. The profile assumes 1600 W each, which
+  gives the right total.
+- Speidel's 50 L controllers for one and for two pumps are [separate products][ctl2]. Count the pumps
+  before you buy parts.
+
+## Braumeister PLUS 50 L with one pump
+
+| | | Source |
+|---|---|---|
+| Elements | 3200 W in total. Number of coils **not confirmed** | [Speidel shop][bmplus] |
+| Pump | 1 × 27 W, adjustable speed | [Speidel shop][bmplus] |
+| Sensor | Assumed PT1000, 2-wire: **not confirmed**, measure it | |
+| Thermal cut-out | **Not confirmed**: look for one, fit one if missing | |
+| Profile | [`braumeister-plus-50-1-pump.toml`](../config/braumeister-plus-50-1-pump.toml) | |
+
+Parts: 2 SSRs (one if there is a single coil), 1 pump relay, 1 MAX31865 board (PT1000 version).
+
+- **Pump speed** is set with a [knob on the pump][bmde]. BurPi only switches the pump on and off, so
+  leave the knob at Speidel's mark. Don't use an SSR or a dimmer to control the speed.
+- **Pump wiring.** Speidel's [controller replacement sheet][ctl1] shows a pump with L, N and earth
+  terminals, which suggests a 230 V pump. Confirm it on the label.
+- **Single coil:** leave out SSR 2, remove `heater_2` from the profile and set `heater_1` to 3200 W.
+  One RGC1A60D32KKE can carry the 13.9 A.
+- Speidel says its own controller swap may only be done by a certified electrician, and that the
+  machine must then be [tested to DIN EN 60335][ctl1]. Ask for the same tests here.
+
+## Beer Brew 30 and 60
+
+| | Beer Brew 30 | Beer Brew 60 | Source |
+|---|---|---|---|
+| Total power | 2500 W | 3000 W | [Manual][bbman] |
+| Elements | 1500 W + 1000 W on the [Basic][bbwiki] | Probably 2000 W + 1000 W: **not confirmed** | See below |
+| Pump | 6 W, up to 11 l/min | Similar | [Manual][bbman] |
+| Sensor | **Not confirmed** | **Not confirmed** | |
+| Thermal cut-out | **Not confirmed** | **Not confirmed** | |
+| Profile | [`beer-brew-30.toml`](../config/beer-brew-30.toml) | [`beer-brew-60.toml`](../config/beer-brew-60.toml) | |
+
+Parts: 2 SSRs, 1 pump relay, 1 temperature sensor.
+
+- **Basic or Automatic.** The Basic has a [thermostat knob and a switch for each element][bbbasic].
+  The Automatic has a controller board. The split above is documented for the 30 Basic only. For the
+  60, it is a guess from an owner who describes [2000 W and 3000 W settings][bb60owner]. Measure the
+  elements and set `watts`.
+- **Basic:** take the thermostat out of the element circuit, or set it to maximum and leave it as an
+  extra limit. Leave the element switches on. A Basic without a pump needs no pump relay: remove
+  `pump` from the profile.
+- **Automatic:** find out whether the cut-out goes to the board or is in series with the elements,
+  before you remove the board.
+- **Sensor:** a DS18B20 in a thermowell avoids having to identify the stock one.
+- **Scorching:** a club that uses the 30 Basic reports that wort [tends to burn on][bbwiki], because
+  the heated area is small. Keep the pump running while heating, and heat gently with grain in.
+
+## Testing before the first brew
+
+For the electrician. Stop at the first failure.
+
+**Unplugged**
+
+1. Earth continuity from the plug's earth pin to the kettle, the pump and a metal box.
+2. Insulation resistance from both supply conductors to earth. Disconnect the electronics first.
+3. All terminals tightened to the datasheet torque.
+
+**Powered, elements disconnected**
+
+4. The RCBO's test button trips it, and a tester confirms the trip time.
+5. K1 stays off until Start is pressed, and doesn't come back by itself after a power cut.
+6. The emergency stop opens K1. So does disconnecting one wire of the thermal cut-out.
+7. In BurPi, each element and pump output switches the right SSR or relay. None switches on while the
+   Pi starts, restarts or is shut down.
+8. Unplugging the sensor makes BurPi lock the heaters within a few seconds.
+
+**With water in the kettle**
+
+9. Run the "Quick test (water)" recipe and compare the temperature with a trusted thermometer.
+10. Measure the current at full power against the [table](#the-supply-1-phase-230-v-16-a).
+11. After an hour at full power, check the plug, the terminals, the SSRs and the air in the box for
+    heat.
+
+Stay with the machine whenever it is heating, and unplug it when you're done.
+
+Then please [share your machine](retrofit.md#5-share-your-machine): what you measured can replace a
+"Not confirmed" here.
+
+[dsb]: https://www.dsb.no/elsikkerhet/kvalifikasjoner-foretak-og-virksomhet/veiledning-til-forskrift-om-elektroforetak-mv/
+[it-net]: https://industrialmonitordirect.com/blogs/knowledgebase/norway-230v-it-supply-vs-400v-3-phase-transformer-solution
+[cable]: https://www.elandcables.com/eland/media/assets/product-pdf/h07rn-f-bs-en-50525-2-21-flexible-rubber-cable.pdf
+[stak]: https://www.belden.com/products/connectors/industrial-connectors/power-connectors/stak-2
+[omron]: https://www.ia.omron.com/product/cautions/18/safety_precautions.html
+[rgc]: https://www.gavazziautomation.com/fileadmin/images/PIM/DATASHEET/ENG/rgc.pdf
+[f22]: https://cdn.findernet.com/app/uploads/T2232_34TEN.pdf
+[f38]: https://uk.rs-online.com/web/p/interface-relay-modules/3864419
+[rcbo]: https://ie.rs-online.com/web/p/rcbos/2016959
+[hdr]: https://uk.rs-online.com/web/p/din-rail-power-supplies/1457862
+[uln]: https://www.onsemi.com/download/data-sheet/pdf/uln2803-d.pdf
+[estop]: https://www.se.com/us/en/product/XB4BS8442
+[ada]: https://www.adafruit.com/products/3648
+[kl35]: https://kegland.eu/products/brewzilla-35l-gen-3-1-1
+[kl65]: https://www.kegland.com.au/brewzilla-65l-gen-3.html
+[klman]: https://cdn.shopify.com/s/files/1/0094/8192/files/BrewZilla_35L_-_Instruction_Manual.pdf
+[klboard]: https://www.kegland.com.au/cdn/shop/files/Brewzilla-Gen-3.1_-_Board_Upgrade.pdf
+[klpump]: https://morebeer.com/products/replacement-pump-brewzilla-gen-3-220v
+[klntc]: https://kegland.com.au/products/brewzilla-gen3-replacement-thermistor-temperature-probe
+[bm2007]: https://www.brauundrauchshop.ch/data/html/bedienungsanleitungbraumeister50l66910ab2007.pdf
+[bm2017]: https://www.speidels-braumeister.de/files/braumeister/downloads/service/betriebsanleitung/en/manual-braumeister-10l-20l-50l-en-2017.pdf
+[bm2020]: https://www.melkkobrew.fi/files/products/MAN-braumeister-10-20-50-2020-S1.pdf
+[bmde]: https://www.speidels-braumeister.de/files/braumeister/downloads/service/bedienungsanleitung-generiert-10-20-50-100/_Betriebsanleitung_Braumeister_10_20_50_100_Liter_DE.pdf
+[bmplus]: https://shop.speidels-braumeister.de/en/50-litre-braumeister/50-litre-braumeister-plus1
+[ctl1]: https://shop.speidels-braumeister.de/en/accessories/spare-parts/update-set-controll-unit-bm50-one-pump
+[ctl2]: https://shop.speidels-braumeister.de/en/accessories/spare-parts/update-set-controll-unit-bm50-2-pumps
+[coil50]: https://shop.speidels-braumeister.de/en/accessories/spare-parts/heating-coil-50-litre-braumeister
+[coil2050]: https://shop.speidels-braumeister.de/en/accessories/spare-parts/heating-coil-20-50-litre-braumeister
+[cbpi]: https://openbrewing.gitbook.io/craftbeerpi4_support/readme/examples/example-braumeister
+[bbman]: https://www.manualslib.com/manual/1329179/Saice-Beer-Brew-30.html?page=7
+[bbbasic]: https://www.beergear.no/wp-content/uploads/Basic-som-vannvarmer-.pdf
+[bbwiki]: https://kristianiabrygg.no/wiki/index.php/Beer_Brew_30_Basic
+[bb60owner]: https://knutebrygg.blogspot.com/p/bryggeoppsett.html

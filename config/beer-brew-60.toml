@@ -1,0 +1,102 @@
+# BurPi machine profile: Beer Brew 60 (230 V, 3000 W), one pump. The 2000 W + 1000 W split is NOT
+# confirmed: measure your elements and set `watts`.
+#
+# Wiring, parts and what is not confirmed: docs/hardware-installation.md. The installation must be
+# done by a certified electrician. Pin numbers are BCM GPIO numbers.
+#
+# The sensor is a DS18B20 in a thermowell. BurPi keeps the heaters locked until you fill in its
+# address. To keep the stock NTC thermistor instead, measure it first: see docs/sensors.md.
+
+[burpi]
+name = "Beer Brew 60"
+language = "en"          # en | nb  (can be changed in the UI)
+host = "0.0.0.0"
+port = 8080
+data_dir = "data"
+
+[security]
+# BurPi only answers devices on the local network (touch screen, phones, PCs).
+# Add a VPN range here if you want access through it, e.g. ["100.64.0.0/10"] for Tailscale.
+allowed_networks = []
+# Names other than IP addresses, localhost, the Pi's hostname and *.local / *.lan
+# that you use in the browser, e.g. ["brewery.home"].
+allowed_hosts = []
+
+[update]
+# The "Update" button in Settings installs releases from this GitHub repository.
+# The channel (stable or beta) is chosen in the UI; this is only the default.
+repo = "demo081286/BurPi"
+channel = "stable"
+enabled = true
+
+[simulator]
+ambient_c = 20.0
+start_c = 15.0
+loss_w_per_k = 12.0      # double-walled kettle
+
+[safety]
+sensor_grace_s = 3
+no_rise_window_s = 600
+no_rise_min_c = 1.0
+no_rise_power_pct = 80
+
+# --- Sensors -----------------------------------------------------------------
+
+[[sensors]]
+id = "kettle_temp"
+name = "Kettle"
+driver = "ds18b20"       # waterproof probe in a thermowell, 1-wire on GPIO4
+address = "28-000000000000"   # run `ls /sys/bus/w1/devices` to find yours
+offset_c = 0.0           # calibrate against a trusted thermometer
+
+# --- Actors ------------------------------------------------------------------
+
+[[actors]]
+id = "heater_main"
+name = "Element 1"
+kind = "heater"
+driver = "gpio"          # zero-cross SSR through a ULN2803A driver
+pin = 17
+watts = 2000
+window_s = 2.0
+
+[[actors]]
+id = "heater_boost"
+name = "Element 2"
+kind = "heater"
+driver = "gpio"
+pin = 27
+watts = 1000
+window_s = 2.0
+
+[[actors]]
+id = "pump"
+name = "Pump"
+kind = "pump"
+driver = "gpio"          # 230 V pump on a relay through a ULN2803A driver
+pin = 22
+
+# --- Kettles -----------------------------------------------------------------
+
+[[kettles]]
+id = "main"
+name = "Kettle"
+sensor = "kettle_temp"
+heaters = ["heater_main", "heater_boost"]
+pumps = ["pump"]
+volume_l = 60
+boil_detect_c = 98.5     # lower this if you brew at altitude
+max_temp_c = 105
+# pump_max_c = 90         # stop the pumps at and above this temperature
+target_tolerance_c = 0.3
+
+[kettles.pid]
+kp = 30.0
+ki = 0.05
+kd = 0.0
+ramp_band = 3.0
+
+# Pump pauses during rests let the grain bed settle. Set both to 0 to run continuously.
+[kettles.pump_cycle]
+on_s = 600
+off_s = 60
