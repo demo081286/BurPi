@@ -56,7 +56,7 @@ close to the limit.
 
 ### 2.5 mm² cable, and where it isn't enough
 
-Use 2.5 mm² copper for everything that carries element current: supply cable, box wiring, element
+Use 2.5 mm² copper for all new wiring that carries element current: supply cable, box wiring, element
 cables and earth. One [H07RN-F datasheet][cable] rates 2.5 mm² at 25 A on single phase and 1.5 mm² at
 16 A, in free air at 30 °C. Bundled, coiled or warm cable carries less.
 
@@ -65,9 +65,9 @@ The cable is only one part of the circuit. These parts can be weaker than 2.5 mm
 - **C13/C14 mains connectors** (the usual "kettle lead") are rated 10 A. That is too little for every
   machine here except the 20 L Braumeister, which comes close to it. Use a fixed cable through a gland, or a 16 A C19/C20 connector.
 - **Hirschmann STAK connectors**, found on Braumeisters, are rated 16 A but take
-  [at most 1.5 mm²][stak]. This is the only reason 1.5 mm² comes up in this guide. Don't force
-  2.5 mm² into them. Where one cable carries both coils of a 50 L (13.9 A), replace the plug with a
-  16 A connector that takes 2.5 mm². See [current per coil](#current-per-coil-on-the-50-l).
+  [at most 1.5 mm²][stak]. The original element cables can be used, but changing to 2.5 mm² is better
+  where it is possible: see [element cables on the Braumeister](#element-cables-on-the-braumeister).
+  Don't force 2.5 mm² into these plugs. Use a different 16 A connector.
 - **Schuko plugs and sockets** are marked 16 A, but worn contacts get hot after hours at 13–14 A. For
   the 3000 W and 3200 W machines, prefer a blue 16 A CEE (IEC 60309) plug and socket.
 - **Household extension leads.** Speidel allows [at most 3 m of extension cord and no cable
@@ -283,21 +283,35 @@ Parts: 2 SSRs, 1 pump relay, 1 temperature sensor.
 
 ## Braumeister 50 L with two pumps
 
-### Current per coil on the 50 L
+### Element cables on the Braumeister
 
-The cable size depends on whether each coil has its own cable. This applies to the one-pump machine
-too:
+This applies to every Braumeister in this guide.
 
-| What the cable carries | At 230 V | At 253 V | Cable to use |
-|---|---|---|---|
-| One 1300 W coil | 5.7 A | 6.2 A | 2.5 mm². 1.5 mm² only if the stock plug is kept |
-| One 1600 W coil | 7.0 A | 7.7 A | 2.5 mm². 1.5 mm² only if the stock plug is kept |
-| One 2000 W coil | 8.7 A | 9.6 A | 2.5 mm². 1.5 mm² only if the stock plug is kept |
-| **Both coils, 3200 W** | **13.9 A** | **15.3 A** | **2.5 mm² and a different 16 A connector** |
+**The original element cables can be used, but changing to 2.5 mm² is better where it is possible.**
+We don't know how the cables are fixed to the elements, or their size (**not confirmed**: look for
+the size printed on the cable). On some machines it may not be possible to change them.
 
-1.5 mm² cable is rated [16 A in free air][cable], so with both coils on it there is almost no margin
-left once it is warm or bundled. The supply cable and the wiring in the box carry both coils and are
-always 2.5 mm². With one cable and one SSR per coil, no element cable carries more than one coil.
+- **Keeping the original cable:** leave it as Speidel made it, with its original plug and length, and
+  let it carry only the element or elements it was made for. BurPi doesn't raise that current. The
+  electrician must check that the cable and plug are undamaged and don't get hot at full power.
+- **Changing it:** use 2.5 mm² heat-resistant cable, with a 16 A connector that takes 2.5 mm².
+- **All new wiring** (supply cable, control box, any extension of an element cable) is 2.5 mm².
+
+Speidel designed the original cable for the original machine, which is a good reason to trust it at
+its original load. The machine's CE marking does not cover the converted machine, so it doesn't
+replace the electrician's check.
+
+Current, to compare with the cable you find:
+
+| What the cable carries | At 230 V | At 253 V |
+|---|---|---|
+| One 1300 W coil | 5.7 A | 6.2 A |
+| One 1600 W coil | 7.0 A | 7.7 A |
+| One 2000 W coil | 8.7 A | 9.6 A |
+| Both coils of a 50 L, 3200 W | 13.9 A | 15.3 A |
+
+For comparison, one datasheet rates 1.5 mm² cable at [16 A in free air][cable] and 2.5 mm² at 25 A.
+If a single 1.5 mm² cable carries both coils, the margin is small, so change that one if you can.
 
 ### Wiring and parts
 
@@ -339,7 +353,7 @@ Parts: 2 SSRs (one if there is a single coil), 1 pump relay, 1 MAX31865 board (P
 - **Pump wiring.** Speidel's [controller replacement sheet][ctl1] shows a pump with L, N and earth
   terminals, which suggests a 230 V pump. Confirm it on the label.
 - **Single coil:** leave out SSR 2, remove `heater_2` from the profile and set `heater_1` to 3200 W.
-  One RGC1A60D32KKE can carry the 13.9 A. Use 2.5 mm² cable and a connector that takes it.
+  One RGC1A60D32KKE can carry the 13.9 A. See [element cables](#element-cables-on-the-braumeister).
 - Speidel says its own controller swap may only be done by a certified electrician, and that the
   machine must then be [tested to DIN EN 60335][ctl1]. Ask for the same tests here.
 
@@ -366,8 +380,8 @@ Parts: 1 SSR, 1 pump relay, 1 MAX31865 board (PT1000 version). Leave out SSR 2 a
 - **Pump.** That conversion switches the pump with an SSR. This guide uses a relay with a normally
   open contact instead. If the pump has a speed knob, leave it at Speidel's mark.
 - Speidel asks for [at least a 10 A fuse][bm2017] with an RCD for this size. 16 A is fine with
-  2.5 mm² cable. If you keep the stock heater plug, only the short cable to it is 1.5 mm², and it
-  carries 8.7 A.
+  2.5 mm² cable. The original heater cable can be used: see
+  [element cables](#element-cables-on-the-braumeister).
 
 ## Beer Brew 30 and 60
 
