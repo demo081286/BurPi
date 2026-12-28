@@ -279,8 +279,8 @@ the wires suit the holes, since the larger ones are made for thicker wire.
 
 | Part | Buy | Qty | Notes |
 |---|---|---|---|
-| PT1000 board (Braumeister) | [Adafruit 3648][berry] (BerryBase, DE) | 1 | MAX31865 with 4300 Ω. **Not Adafruit 3328** (RS 288-1850): that is the PT100 version. Out of stock when we checked |
-| DS18B20 probe (BrewZilla, Beer Brew) | [Adafruit 642][kiwiprobe] (Kiwi Electronics) | 1 | Heat-resistant PTFE cable. Use it in a thermowell. Out of stock when we checked |
+| PT1000 board (Braumeister) | [Adafruit 3648][dk3648] (DigiKey, Norwegian shop) or [BerryBase][berry] (DE) | 1 | MAX31865 with 4300 Ω. **Not Adafruit 3328** (RS 288-1850): that is the PT100 version. In stock at DigiKey, but not at BerryBase, when we checked |
+| DS18B20 probe (BrewZilla, Beer Brew) | [Adafruit 642][dk642] (DigiKey) or [Kiwi Electronics][kiwiprobe] | 1 | Heat-resistant PTFE cable. Use it in a thermowell. In stock at DigiKey, but not at Kiwi, when we checked |
 | Cheaper DS18B20 probe | [DFRobot DFR0198](https://ie.rs-online.com/web/p/sensor-development-tools/2049893), RS 204-9893 | instead of the one above | Its PVC cable should stay below 100 °C, so don't use it where the cable can touch a boiling kettle |
 | ADC board, only for a stock NTC sensor | [DFRobot DFR0553](https://ie.rs-online.com/web/p/analogue-development-tools/2163761), RS 216-3761 | 1 | ADS1115. Power it from 3.3 V, see [sensors.md](sensors.md#ntc-thermistor-wiring-ads1115) |
 | Element cable, 3 × 2.5 mm² with earth, 180 °C (BrewZilla, Beer Brew) | [Lapp ÖLFLEX HEAT 180 SiHF 3G2.5][tme] (TME), or [50 m reel](https://ie.rs-online.com/web/p/power-cable/7142325), RS 714-2325 | as needed | Silicone, for the hot area under the kettle. It is soft, so protect it from sharp edges |
@@ -333,7 +333,15 @@ We didn't find a suitable version of these at Elektroimportøren. Use the links 
 | 24 V DC supply | 145-7862 | It has [one for DIN rail](https://www.elektroimportoren.no/dc-stroemforsyning-liker-60w-90-265-24-vdc-smps/6644288/Product.html), 60 W, which is far larger and more expensive than needed |
 | Control box, steel | 775-5808 | Its plastic boxes are shallower, and plastic holds on to the heat from the SSRs |
 | Pi, its supply and housing, driver chip and board | see the main list | Not sold there |
-| Sensor, Hirschmann sockets | see the main list | Not sold there |
+| PT1000 board (Braumeister) | – | Not sold there. [DigiKey][dk3648] shows prices in kroner |
+| Hirschmann and Binder connectors (Braumeister) | see [the table](#plug-in-connection-on-the-braumeister) | We didn't find the right types there. TME has the Hirschmann ones |
+
+For a BrewZilla or Beer Brew, the shop has a DS18B20 probe with a
+[1 m](https://www.elektroimportoren.no/temperature-sensor-ds18b20-1-meter/5400898/Product.html) or
+[3 m](https://www.elektroimportoren.no/shelly-temperature-sensor-ds18b20-3-meter/5400899/Product.html)
+cable (Shelly, 5400898 and 5400899). The probe is rated to 125 °C, but the shop doesn't say what the
+cable can take. Use it in a thermowell and keep the cable away from the hot kettle, or buy the
+heat-resistant Adafruit 642 instead.
 
 ### Why these switching parts
 
@@ -427,6 +435,10 @@ controller, and you can go back by moving the plugs.
 | Pump, one socket each | [Hirschmann STAKAP 2](https://ie.rs-online.com/web/p/industrial-power-connectors/1902392) (930 329-106) | 190-2392 | Pump relay's normally open contact, the other supply conductor from K1, earth |
 | Sensor | [Binder 99-0406-00-03](https://ie.rs-online.com/web/p/industrial-circular-connectors/1902450), a cable connector | 190-2450 | MAX31865 board |
 | – | [Hirschmann STASI 2](https://ie.rs-online.com/web/p/mains-connector-accessories/1685653) locking clip, one per mains socket | 168-5653 | Holds the plug in place |
+
+[TME](https://www.tme.eu/en/katalog/st-connectors_112984/p,hirschmann_157/) in Poland also has the
+Hirschmann parts, in stock when we checked:
+[STAKAP 200][tme200], [STAKAP 2][tme2] and [STASI 2][tmestasi] (at least 2 clips per order).
 
 **Check your plugs before you order.** The types come from a [conversion of a 2015 20 L
 machine][cbpi], which used the cable versions
@@ -640,6 +652,11 @@ Then please [share your machine](retrofit.md#5-share-your-machine): what you mea
 [tmebr]: https://www.tme.eu/en/details/h07v-k1x2.5br/single-core-cable-strand/lapp/4520032/
 [tmebl]: https://www.tme.eu/en/details/h07v-k1x2.5dbl/single-core-cable-strand/lapp/4520142/
 [tmepe]: https://www.tme.eu/en/details/h07v-k1x2.5gryl/single-core-cable-strand/lapp/4520002/
+[dk3648]: https://www.digikey.no/en/products/detail/adafruit-industries-llc/3648/7807995
+[dk642]: https://www.digikey.com/en/products/detail/adafruit-industries-llc/642/7244935
+[tme200]: https://www.tme.eu/at/details/stakap200/st-steckverbinder/hirschmann/932045106-stakap-200/
+[tme2]: https://www.tme.eu/gb/details/stakap2/st-connectors/hirschmann/930329106-stakap-2/
+[tmestasi]: https://www.tme.eu/en/details/stasi-2/st-connectors/hirschmann/732044000-stasi-2/
 [berry]: https://www.berrybase.de/adafruit-pt1000-rtd-temperatursensor-verstaerker-max31865
 [omron]: https://www.ia.omron.com/product/cautions/18/safety_precautions.html
 [rgc]: https://www.gavazziautomation.com/fileadmin/images/PIM/DATASHEET/ENG/rgc.pdf
