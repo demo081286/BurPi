@@ -62,6 +62,8 @@ export default {
   brewer_pin_help: "BCM-nummer, 2–27. GPIO2–3 bruges af I2C, GPIO4 af 1-wire, GPIO7–11 af SPI.",
   brewer_add_heater: "Tilføj element", brewer_add_pump: "Tilføj pumpe",
   brewer_active_low: "Relæerne slår til ved LOW-udgang (active-low-modul)",
+  brewer_contactor: "Hovedkontaktor K1, GPIO-ben",
+  brewer_contactor_help: "Lad feltet være tomt, hvis BurPi ikke styrer kontaktoren. Den er kun sluttet, mens BurPi varmer eller pumper.",
   brewer_pump_on: "Pumpen kører (s)", brewer_pump_off: "Pumpepause (s)",
   brewer_pump_help: "Pumpepauser under rasterne lader kornlaget sætte sig. 0 = pumperne kører hele tiden.",
   brewer_limits: "Grænser", brewer_max_temp: "Maks. temperatur ({u})", brewer_boil_detect: "Kog registreres ved ({u})",

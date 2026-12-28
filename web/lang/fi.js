@@ -62,6 +62,8 @@ export default {
   brewer_pin_help: "BCM-numero, 2–27. GPIO2–3 ovat I2C:n, GPIO4 1-wiren ja GPIO7–11 SPI:n käytössä.",
   brewer_add_heater: "Lisää vastus", brewer_add_pump: "Lisää pumppu",
   brewer_active_low: "Releet kytkeytyvät LOW-lähdöllä (active-low-moduuli)",
+  brewer_contactor: "Pääkontaktori K1, GPIO-nasta",
+  brewer_contactor_help: "Jätä tyhjäksi, jos BurPi ei ohjaa kontaktoria. Se on kiinni vain, kun BurPi lämmittää tai pumppaa.",
   brewer_pump_on: "Pumppu käy (s)", brewer_pump_off: "Pumpun tauko (s)",
   brewer_pump_help: "Pumpun tauot lepojen aikana antavat mäskikakun asettua. 0 = pumput käyvät koko ajan.",
   brewer_limits: "Rajat", brewer_max_temp: "Maksimilämpötila ({u})", brewer_boil_detect: "Kiehuminen tunnistetaan ({u})",

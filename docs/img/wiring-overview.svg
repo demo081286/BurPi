@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 860" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="15" fill="#0f172a" role="img" aria-label="Wiring overview of the BurPi control box">
-<rect width="1200" height="860" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 962" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="15" fill="#0f172a" role="img" aria-label="Wiring overview of the BurPi control box">
+<rect width="1200" height="962" fill="#ffffff"/>
 <text x="16" y="36" font-size="20" font-weight="700">BurPi control box: principle, not an approved circuit diagram</text>
 <rect x="16" y="56" width="1168" height="408" rx="12" fill="#fff7ed" stroke="#fdba74"/>
-<rect x="16" y="484" width="1168" height="150" rx="12" fill="#f5f3ff" stroke="#c4b5fd"/>
-<rect x="16" y="654" width="1168" height="190" rx="12" fill="#f5f3ff" stroke="#c4b5fd"/>
+<rect x="16" y="484" width="1168" height="224" rx="12" fill="#f5f3ff" stroke="#c4b5fd"/>
+<rect x="16" y="728" width="1168" height="218" rx="12" fill="#f5f3ff" stroke="#c4b5fd"/>
 <text x="32" y="82" text-anchor="start" font-size="16" fill="#9a3412" font-weight="700">230 V mains (certified electrician only)</text>
 <text x="32" y="510" text-anchor="start" font-size="16" fill="#5b21b6" font-weight="700">Safety chain, 24 V DC</text>
-<text x="32" y="680" text-anchor="start" font-size="16" fill="#5b21b6" font-weight="700">Control, 24 V DC and Pi</text>
+<text x="32" y="754" text-anchor="start" font-size="16" fill="#5b21b6" font-weight="700">Control, 24 V DC and Pi</text>
 <polyline points="150,150 560,150" fill="none" stroke="#b45309" stroke-width="3"/>
 <polyline points="150,190 560,190" fill="none" stroke="#1d4ed8" stroke-width="3"/>
 <rect x="36" y="130" width="114" height="80" rx="8" fill="#fff" stroke="#334155" stroke-width="2"/>
@@ -75,39 +75,52 @@
 <rect x="610" y="528" width="170" height="44" rx="8" fill="#fff" stroke="#334155" stroke-width="2"/>
 <text x="695.0" y="555" text-anchor="middle" font-weight="600">Start button (NO)</text>
 <rect x="610" y="588" width="170" height="40" rx="8" fill="#fff" stroke="#334155" stroke-width="2"/>
-<text x="695" y="613" text-anchor="middle" font-size="15" fill="#0f172a" font-weight="600">K1 auxiliary (NO)</text>
+<text x="695" y="613" text-anchor="middle" font-size="13" fill="#0f172a" font-weight="600">Relay KA, contact 1 (NO)</text>
 <rect x="900" y="540" width="130" height="60" rx="8" fill="#fff" stroke="#334155" stroke-width="2"/>
-<text x="965.0" y="566" text-anchor="middle" font-weight="600">K1 coil</text>
+<text x="965.0" y="566" text-anchor="middle" font-weight="600">Relay KA coil</text>
 <text x="965.0" y="585" text-anchor="middle" font-size="13" fill="#475569">24 V</text>
 <text x="1160" y="560" text-anchor="end" font-size="13" fill="#7c3aed" font-weight="700">0 V</text>
-<rect x="50" y="712" width="130" height="90" rx="8" fill="#fff" stroke="#334155" stroke-width="2"/>
-<text x="115.0" y="753" text-anchor="middle" font-weight="600">Temperature</text>
-<text x="115.0" y="772" text-anchor="middle" font-size="13" fill="#475569">sensor</text>
-<rect x="250" y="702" width="170" height="110" rx="8" fill="#fff" stroke="#334155" stroke-width="2"/>
-<text x="335.0" y="753" text-anchor="middle" font-weight="600">Raspberry Pi</text>
-<text x="335.0" y="772" text-anchor="middle" font-size="13" fill="#475569">BurPi, own 5 V supply</text>
-<rect x="520" y="702" width="170" height="110" rx="8" fill="#fff" stroke="#334155" stroke-width="2"/>
-<text x="605.0" y="753" text-anchor="middle" font-weight="600">ULN2803A</text>
-<text x="605.0" y="772" text-anchor="middle" font-size="13" fill="#475569">driver</text>
-<polyline points="180,757 250,757" fill="none" stroke="#7c3aed" stroke-width="3"/>
-<polyline points="420,715 520,715" fill="none" stroke="#7c3aed" stroke-width="2"/>
-<text x="470" y="710" text-anchor="middle" font-size="12" fill="#475569" >GPIO17</text>
-<polyline points="690,715 800,715" fill="none" stroke="#7c3aed" stroke-width="2"/>
-<text x="808" y="720" text-anchor="start" font-size="14" fill="#0f172a" >SSR 1 input</text>
-<polyline points="420,743 520,743" fill="none" stroke="#7c3aed" stroke-width="2"/>
-<text x="470" y="738" text-anchor="middle" font-size="12" fill="#475569" >GPIO27</text>
-<polyline points="690,743 800,743" fill="none" stroke="#7c3aed" stroke-width="2"/>
-<text x="808" y="748" text-anchor="start" font-size="14" fill="#0f172a" >SSR 2 input</text>
-<polyline points="420,771 520,771" fill="none" stroke="#7c3aed" stroke-width="2"/>
-<text x="470" y="766" text-anchor="middle" font-size="12" fill="#475569" >GPIO22</text>
-<polyline points="690,771 800,771" fill="none" stroke="#7c3aed" stroke-width="2"/>
-<text x="808" y="776" text-anchor="start" font-size="14" fill="#0f172a" >Pump relay 1 coil</text>
-<polyline points="420,799 520,799" fill="none" stroke="#7c3aed" stroke-width="2"/>
-<text x="470" y="794" text-anchor="middle" font-size="12" fill="#475569" >GPIO23</text>
-<polyline points="690,799 800,799" fill="none" stroke="#7c3aed" stroke-width="2"/>
-<text x="808" y="804" text-anchor="start" font-size="14" fill="#0f172a" >Pump relay 2 coil</text>
-<text x="960" y="745" text-anchor="start" font-size="13" fill="#475569" >Other side of each input</text>
-<text x="960" y="763" text-anchor="start" font-size="13" fill="#475569" >and coil goes to +24 V.</text>
-<text x="960" y="790" text-anchor="start" font-size="13" fill="#475569" >Pi GND, ULN GND and</text>
-<text x="960" y="808" text-anchor="start" font-size="13" fill="#475569" >0 V are joined.</text>
+<polyline points="530,570 530,670 1050,670" fill="none" stroke="#7c3aed" stroke-width="3"/>
+<circle cx="530" cy="570" r="5" fill="#7c3aed"/>
+<rect x="610" y="645" width="170" height="50" rx="8" fill="#fff" stroke="#334155" stroke-width="2"/>
+<text x="695" y="675" text-anchor="middle" font-size="13" font-weight="600">Relay KA, contact 2 (NO)</text>
+<rect x="900" y="642" width="130" height="56" rx="8" fill="#fff" stroke="#334155" stroke-width="2"/>
+<text x="965" y="666" text-anchor="middle" font-size="15" font-weight="600">K1 coil</text>
+<text x="965" y="685" text-anchor="middle" font-size="13" fill="#475569">24 V</text>
+<text x="1058" y="666" text-anchor="start" font-size="13" fill="#475569">to ULN2803A</text>
+<text x="1058" y="683" text-anchor="start" font-size="13" fill="#475569">(BurPi, GPIO24)</text>
+<rect x="50" y="786" width="130" height="90" rx="8" fill="#fff" stroke="#334155" stroke-width="2"/>
+<text x="115.0" y="827" text-anchor="middle" font-weight="600">Temperature</text>
+<text x="115.0" y="846" text-anchor="middle" font-size="13" fill="#475569">sensor</text>
+<rect x="250" y="776" width="170" height="138" rx="8" fill="#fff" stroke="#334155" stroke-width="2"/>
+<text x="335.0" y="827" text-anchor="middle" font-weight="600">Raspberry Pi</text>
+<text x="335.0" y="846" text-anchor="middle" font-size="13" fill="#475569">BurPi, own 5 V supply</text>
+<rect x="520" y="776" width="170" height="138" rx="8" fill="#fff" stroke="#334155" stroke-width="2"/>
+<text x="605.0" y="827" text-anchor="middle" font-weight="600">ULN2803A</text>
+<text x="605.0" y="846" text-anchor="middle" font-size="13" fill="#475569">driver</text>
+<polyline points="180,831 250,831" fill="none" stroke="#7c3aed" stroke-width="3"/>
+<polyline points="420,789 520,789" fill="none" stroke="#7c3aed" stroke-width="2"/>
+<text x="470" y="784" text-anchor="middle" font-size="12" fill="#475569" >GPIO17</text>
+<polyline points="690,789 800,789" fill="none" stroke="#7c3aed" stroke-width="2"/>
+<text x="808" y="794" text-anchor="start" font-size="14" fill="#0f172a" >SSR 1 input</text>
+<polyline points="420,817 520,817" fill="none" stroke="#7c3aed" stroke-width="2"/>
+<text x="470" y="812" text-anchor="middle" font-size="12" fill="#475569" >GPIO27</text>
+<polyline points="690,817 800,817" fill="none" stroke="#7c3aed" stroke-width="2"/>
+<text x="808" y="822" text-anchor="start" font-size="14" fill="#0f172a" >SSR 2 input</text>
+<polyline points="420,845 520,845" fill="none" stroke="#7c3aed" stroke-width="2"/>
+<text x="470" y="840" text-anchor="middle" font-size="12" fill="#475569" >GPIO22</text>
+<polyline points="690,845 800,845" fill="none" stroke="#7c3aed" stroke-width="2"/>
+<text x="808" y="850" text-anchor="start" font-size="14" fill="#0f172a" >Pump relay 1 coil</text>
+<polyline points="420,873 520,873" fill="none" stroke="#7c3aed" stroke-width="2"/>
+<text x="470" y="868" text-anchor="middle" font-size="12" fill="#475569" >GPIO23</text>
+<polyline points="690,873 800,873" fill="none" stroke="#7c3aed" stroke-width="2"/>
+<text x="808" y="878" text-anchor="start" font-size="14" fill="#0f172a" >Pump relay 2 coil</text>
+<polyline points="420,901 520,901" fill="none" stroke="#7c3aed" stroke-width="2"/>
+<text x="470" y="896" text-anchor="middle" font-size="12" fill="#475569">GPIO24</text>
+<polyline points="690,901 800,901" fill="none" stroke="#7c3aed" stroke-width="2"/>
+<text x="808" y="906" text-anchor="start" font-size="14">K1 coil (after relay KA)</text>
+<text x="960" y="819" text-anchor="start" font-size="13" fill="#475569" >Other side of the inputs and</text>
+<text x="960" y="837" text-anchor="start" font-size="13" fill="#475569" >relay coils: +24 V. Not K1!</text>
+<text x="960" y="864" text-anchor="start" font-size="13" fill="#475569" >Pi GND, ULN GND and</text>
+<text x="960" y="882" text-anchor="start" font-size="13" fill="#475569" >0 V are joined.</text>
 </svg>

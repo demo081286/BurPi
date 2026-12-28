@@ -10,7 +10,7 @@ from burpi.hal import build_hardware
 
 PROFILES = sorted(BUILTIN_DIR.glob("*.toml"))
 GUIDE = Path(__file__).resolve().parent.parent / "docs" / "hardware-installation.md"
-GUIDE_PINS = {"heater": [17, 27], "pump": [22, 23]}
+GUIDE_PINS = {"heater": [17, 27], "pump": [22, 23], "contactor": [24]}
 # Rated heating power from the manufacturers (sources in the guide).
 RATED_W = {"brewzilla-35-gen-3": 2400, "braumeister-plus-50": 3200, "braumeister-plus-50-1-pump": 3200,
            "braumeister-20": 2000, "beer-brew-30": 2500, "beer-brew-60": 3000}

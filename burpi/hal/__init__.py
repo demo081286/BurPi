@@ -57,12 +57,15 @@ class Hardware:
     sensors: dict[str, Sensor] = field(default_factory=dict)
     heaters: dict[str, Heater] = field(default_factory=dict)
     switches: dict[str, Switch] = field(default_factory=dict)
+    contactor: Switch | None = None  # the main contactor; kept out of ``switches`` so nobody toggles it by hand
     world: SimWorld | None = None
 
     def close(self) -> None:
         # Heaters first: if anything below fails, the elements are already off.
         for h in self.heaters.values():
             h.close()
+        if self.contactor:
+            self.contactor.close()
         for s in self.switches.values():
             s.close()
         for s in self.sensors.values():
@@ -97,6 +100,8 @@ def build_hardware(config: dict, simulate: bool) -> Hardware:
                 hw.heaters[a["id"]] = h
                 if sk:
                     sk.heaters.append(h)
+            elif a.get("kind") == "contactor":
+                hw.contactor = SimSwitch(a["id"], name, "contactor")
             else:
                 sw = SimSwitch(a["id"], name, a.get("kind", "switch"))
                 hw.switches[a["id"]] = sw
@@ -117,6 +122,8 @@ def build_hardware(config: dict, simulate: bool) -> Hardware:
             dev = driver(a)
             if isinstance(dev, Heater):
                 hw.heaters[a["id"]] = dev
+            elif a.get("kind") == "contactor":
+                hw.contactor = dev
             else:
                 hw.switches[a["id"]] = dev
     except Exception:

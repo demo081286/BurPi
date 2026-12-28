@@ -83,7 +83,9 @@ Many Norwegian homes have a 230 V **IT** supply [with no neutral][it-net]: the 2
 phases. A Schuko plug can also be turned around. So never treat the "N" wire as safe:
 
 - Disconnect **both** conductors, with a 2-pole RCBO and a 2-pole contactor.
-- An SSR switches only one conductor. With the SSR off, the element can still be live to earth.
+- An SSR switches only one conductor. With the SSR off, the element can still be live to earth until
+  K1 opens. BurPi opens K1 when it neither heats nor pumps, but **that is not isolation**: always pull
+  the plug before you touch anything.
 - On an IT or TT supply, the electrician must choose an RCBO with overcurrent protection in both
   poles.
 
@@ -101,8 +103,15 @@ Why it is built this way:
   happens. BurPi can't switch off a shorted SSR. The contactor **K1** can.
 - **The thermal cut-out opens K1.** That works even if the Pi, BurPi and an SSR have all failed. The
   cut-out carries only the coil current (about 0.1 A), not the element current.
-- **K1 stays off until someone presses Start.** It holds itself in through an auxiliary contact, so
-  heating doesn't return by itself after a power cut or when the cut-out cools down.
+- **Nothing runs until someone presses Start.** Start pulls in a small relay, **KA**, which holds
+  itself in. It drops out after a power cut, an emergency stop or a thermal trip, so heating doesn't
+  return by itself when the power comes back or the cut-out cools down.
+- **BurPi closes K1 only when it is needed**: while it heats, holds a temperature or runs a pump. It
+  closes K1 half a second before the elements and opens it about 3 seconds after everything has
+  stopped. K1 also opens on every safety fault in BurPi, which stops the pumps too, and at once if
+  you use the stop button on the screen.
+- **BurPi can't bypass the safety chain.** Its output is one more condition in series: it can keep K1
+  open, but can't close K1 unless the emergency stop, the thermal cut-out and KA all allow it.
 - **A driver chip (ULN2803A) sits between the Pi and the 24 V side.** The recommended SSR needs
   4–32 V on its input, which a 3.3 V pin can't give. The driver is off while its input is low or open.
 - **The Pi stays on when K1 opens**, so the screen still works. The Pi can't see that K1 is open: if
@@ -114,7 +123,7 @@ Why it is built this way:
 ### Everything normally open
 
 **Rule: the elements and pumps have power only while something actively holds them on.** Use the
-normally open (NO) contacts of K1, its auxiliary contact and every pump relay. On a relay with both
+normally open (NO) contacts of K1, KA and every pump relay. On a relay with both
 kinds, use the pair marked NO (usually 11 and 14), never NC (12). The emergency stop and the thermal cut-out are the other
 way round, normally closed, so a press, a trip or a broken wire opens the chain.
 
@@ -123,15 +132,16 @@ K1, a real contactor with normally open contacts, sits in front of every SSR.
 
 | What happens | What removes the heat |
 |---|---|
-| Power cut | K1 drops out, and stays out until someone presses Start |
-| 24 V supply fails, or a wire in the safety chain breaks | K1 drops out |
-| Pi loses power or restarts | The driver inputs go low: SSRs and pump relays switch off |
+| Power cut | K1 and KA drop out, and stay out until someone presses Start |
+| 24 V supply fails, or a wire in the safety chain breaks | K1 and KA drop out |
+| BurPi reports a safety fault, such as a lost sensor or too high a temperature | BurPi switches the SSRs off and opens K1 |
+| Pi loses power or restarts | The driver inputs go low: K1, SSRs and pump relays switch off |
 | BurPi crashes or hangs | systemd stops it within about 10 seconds and switches every output off |
-| An SSR fails switched on | The thermal cut-out opens K1, or someone presses the emergency stop |
+| An SSR fails switched on | K1 opens when BurPi stops heating or finds the kettle too hot. If not, the thermal cut-out opens K1, or someone presses the emergency stop |
 | **The whole Pi freezes with an output on** | The hardware watchdog below. If that fails too, the thermal cut-out or the emergency stop |
 
 The last row matters because normally open contacts alone don't help there: a frozen Pi can keep its
-pin high, and that holds the SSR on. Turn on the Pi's [hardware watchdog][wd], which restarts a frozen
+pins high, and that holds K1 and the SSR on. Turn on the Pi's [hardware watchdog][wd], which restarts a frozen
 Pi:
 
 ```bash
@@ -141,15 +151,23 @@ sudo reboot
 systemctl show -p RuntimeWatchdogUSec    # after the restart: should show 10s
 ```
 
-K1 stays closed in the rows where only the outputs switch off. After a restart BurPi comes back paused
-with the heaters off.
+After a restart BurPi comes back paused with the heaters off and K1 open. KA stays in while the 24 V
+supply is on, so K1 closes again when you resume in BurPi, without pressing Start.
 
 ### Safety chain (24 V DC)
 
 ```
-+24 V ─► emergency stop (NC) ─► thermal cut-out (NC) ─┬─► Start button (NO) ──┬─► K1 coil ─► 0 V
-                                                      └─► K1 auxiliary (NO) ──┘
++24 V ─► emergency stop (NC) ─► thermal cut-out (NC) ─┬─► Start button (NO) ───┬─► KA coil ─► 0 V
+                                                      ├─► KA contact 1 (NO) ───┘
+                                                      └─► KA contact 2 (NO) ─► K1 coil ─► ULN2803A OUT5
 ```
+
+KA is a small 24 V relay with two changeover contacts. The emergency stop and the thermal cut-out
+feed the K1 coil directly, so they open K1 even if KA sticks. The K1 coil takes about 0.1 A
+([2.2 W][k1no]), and the driver chip handles that.
+
+**Already have a box where K1 holds itself in?** It keeps working as before: K1 is then closed from
+Start until the emergency stop. Nothing is connected to GPIO24.
 
 If the machine has more than one cut-out, wire them in series.
 
@@ -157,9 +175,9 @@ If the machine has more than one cut-out, wire them in series.
 
 | Stock wiring | What to do |
 |---|---|
-| In series with the element's mains wire | Leave it exactly as it is, and add a second cut-out for the K1 chain |
-| To low-voltage terminals on the controller board (BrewZilla 3.1.1) | **It does nothing once the board is gone.** Move it to the K1 chain |
-| None, or you can't tell | Fit a new one for the K1 chain |
+| In series with the element's mains wire | Leave it exactly as it is, and add a second cut-out for the safety chain |
+| To low-voltage terminals on the controller board (BrewZilla 3.1.1) | **It does nothing once the board is gone.** Move it to the safety chain |
+| None, or you can't tell | Fit a new one for the safety chain |
 
 Check with a multimeter that it is closed when cold. A new cut-out must sit on the element plate or
 housing, be rated for the temperature there, and open well before anything is damaged. Around
@@ -176,10 +194,12 @@ BCM pin numbers, the same in every profile in this guide:
 | Element 2 | GPIO27 (pin 13) | IN2 → OUT2 | SSR 2, A2− |
 | Pump 1 | GPIO22 (pin 15) | IN3 → OUT3 | Pump relay 1, coil − |
 | Pump 2 | GPIO23 (pin 16) | IN4 → OUT4 | Pump relay 2, coil − |
+| Contactor K1 | GPIO24 (pin 18) | IN5 → OUT5 | K1 coil −, see [Safety chain](#safety-chain-24-v-dc) |
 | Ground | GND (pin 6) | GND | 0 V of the 24 V supply |
 | – | – | COM | +24 V |
 
-A1+ on each SSR and coil + on each pump relay go to +24 V. The driver sinks current when the pin is
+A1+ on each SSR and coil + on each pump relay go to +24 V. The K1 coil + goes to KA contact 2, **never
+straight to +24 V**: that would bypass the emergency stop and the thermal cut-out. The driver sinks current when the pin is
 high, so keep BurPi's default `active_high = true`.
 
 **Never connect 24 V to a Pi pin.** Sensor wiring is in [sensors.md](sensors.md) and, for the
@@ -236,7 +256,7 @@ them together. Let the electrician approve the list before you order.
 | **SSR for the elements** | [Carlo Gavazzi RGC1A60D32KKE](https://ie.rs-online.com/web/p/solid-state-relays/2010830), RS 201-0830 | 1 per element | Zero-cross, [30 A at 40 °C][rgc], built-in heat sink. [A cheaper one](#why-these-switching-parts) has a catch |
 | **Relay for the pump** | [Finder 38.51.7.024.0050](https://ie.rs-online.com/web/p/electromechanical-interface-relays/3864419), RS 386-4419 | 1 per pump | Mechanical 6 A relay with 24 V DC coil. Use the normally open contact |
 | **Contactor K1**, 2 normally open (NO) contacts, 24 V coil | [Finder 22.32.0.024.4320](https://ie.rs-online.com/web/p/contactors/7892708), RS 789-2708 | 1 | 25 A per pole (AC-1), [3 mm contact gap][f22] |
-| Auxiliary contact for K1 | [Finder 022.33](https://ie.rs-online.com/web/p/auxiliary-contacts/7761563), RS 776-1563 | 1 | 2 NO. Holds K1 in after Start |
+| **Start relay KA**, 2 changeover contacts, 24 V DC coil | [Finder 48.52.7.024.0050SPA](https://ie.rs-online.com/web/p/electromechanical-interface-relays/6237157), RS 623-7157 | 1 | DIN rail, 8 A contacts. Use the normally open ones |
 | **Emergency stop** | [Schneider XB4BS8442](https://ie.rs-online.com/web/p/emergency-stop-push-buttons/7951306), RS 795-1306 | 1 | 1 NC contact, twist to release |
 | Start button | [Schneider XB4BA31](https://ie.rs-online.com/web/p/push-button-complete-units/3308638), RS 330-8638 | 1 | Green, spring return, 1 NO contact |
 | **Thermal cut-out**, 120 °C, manual reset | [RS PRO bimetal, NC](https://ie.rs-online.com/web/p/thermostatic-switches/2228261), RS 222-8261 | 1, unless you reuse the stock one | 16 A at 250 V. 120 °C is a starting point: see [Safety chain](#safety-chain-24-v-dc) |
@@ -298,6 +318,7 @@ link is its article number. We checked each product page in December 2026, but *
 | **RCBO**, 2-pole, 16 A, 30 mA, type A | [Schneider iC60 RCBO, B curve](https://www.elektroimportoren.no/schneider-jordfeilautomat-ic60-2p-16a-30ma-b-10ka/1600903/Product.html), 1600903 | 1 | Schneider A9D37216. [Both poles are protected][a9d], which IT and TT supplies need |
 | **Power distribution** | [Cenika distribution terminal 2x25-2x16, grey](https://www.elektroimportoren.no/distribusjonsklemme-al-cu-2x25-2x16-graa/1201215/Product.html), 1201215 | 4 (6 with two pumps) | 4 connections each. Replaces the distribution block: see below |
 | **Pump relay**, 24 V DC | [RTK 424024L with socket](https://www.elektroimportoren.no/komplett-rele-med-sokkel-24vdc-8a-rtk-424024l/4386484/Product.html), 4386484 | 1 per pump | 8 A, changeover contacts. Use the normally open pair |
+| **Start relay KA** | The same RTK 424024L, 4386484 | 1 | [Two changeover contacts][rtk]. Use both normally open pairs |
 | **Emergency stop** | [ABB CE4T-10R-02](https://www.elektroimportoren.no/noedstopp-roed-40mm-vri-retur-ce4t-10r-02/4372717/Product.html), 4372717 | 1 | 2 NC contacts, twist to release. Use one of them |
 | Start button | [ABB CP1-10G-11, green](https://www.elektroimportoren.no/trykknapp-impuls-groenn-cp1-10g11-komplett-abb/4372678/Product.html), 4372678 | 1 | 1 NO and 1 NC contact. Use the NO one |
 | Socket for the Pi supply, for DIN rail | [Cenika Schuko, single](https://www.elektroimportoren.no/schukostikk-dinmontert-enkel/1615673/Product.html), 1615673 | 1 | Connect it before K1 |
@@ -328,7 +349,7 @@ We didn't find a suitable version of these at Elektroimportøren. Use the links 
 | Part | RS no. | Why not from Elektroimportøren |
 |---|---|---|
 | **SSR for the elements** | 201-0830 | No SSRs found in the shop |
-| **Contactor K1** and its auxiliary contact | 789-2708, 776-1563 | It has a 25 A ABB contactor with a 24 V coil ([ESB25-22N-01](https://www.elektroimportoren.no/modulaer-kontaktor-esb25-22n-01-24v-ac-dc-abb/4190257/Product.html)), but we didn't find the auxiliary contact block that must go with it (ABB EH04-20N) |
+| **Contactor K1** | 789-2708 | Its 25 A ABB contactor with a 24 V coil ([ESB25-22N-01](https://www.elektroimportoren.no/modulaer-kontaktor-esb25-22n-01-24v-ac-dc-abb/4190257/Product.html)) cost far more than the Finder at RS when we checked, and was in no store |
 | **Thermal cut-out**, 120 °C, manual reset | 222-8261 | None found |
 | 24 V DC supply | 145-7862 | It has [one for DIN rail](https://www.elektroimportoren.no/dc-stroemforsyning-liker-60w-90-265-24-vdc-smps/6644288/Product.html), 60 W, which is far larger and more expensive than needed |
 | Control box, steel | 775-5808 | Its plastic boxes are shallower, and plastic holds on to the heat from the SSRs |
@@ -413,7 +434,7 @@ KegLand's drawing of the 3.1/3.1.1 power board gives these terminals, numbered a
 
 | Terminals | Stock function | With BurPi |
 |---|---|---|
-| 4, 3 | Thermal cut-out | **K1 safety chain**, in series with the emergency stop |
+| 4, 3 | Thermal cut-out | **Safety chain**, in series with the emergency stop |
 | 2, 1 | Thermistor | Not used with a DS18B20, or to an ADS1115 |
 | 9, 8 | Heating elements | One to SSR 1 (1900 W), the other to SSR 2 (500 W). Measure to see which is which |
 | 5 | AC live | From K1, pole 1 |
@@ -626,8 +647,11 @@ For the electrician. Stop at the first failure.
 **Powered, elements disconnected**
 
 4. The RCBO's test button trips it, and a tester confirms the trip time.
-5. K1 stays off until Start is pressed, and doesn't come back by itself after a power cut.
-6. The emergency stop opens K1. So does disconnecting one wire of the thermal cut-out.
+5. K1 stays off until Start is pressed **and** BurPi heats or runs a pump. Start alone doesn't close
+   it, and neither does BurPi alone. It opens a few seconds after BurPi stops, and nothing comes back
+   by itself after a power cut.
+6. With K1 closed, the emergency stop opens it. So does disconnecting one wire of the thermal cut-out,
+   and unplugging the Pi's supply.
 7. In BurPi, each element and pump output switches the right SSR or relay. None switches on while the
    Pi starts, restarts or is shut down, and all of them switch off if you unplug the Pi's supply while
    they are on.
@@ -657,6 +681,8 @@ Then please [share your machine](retrofit.md#5-share-your-machine): what you mea
 [kiwipsu]: https://www.kiwi-electronics.com/en/brand-raspberry-pi/raspberry-pi-4-usb-c-power-supply-black-eu-4270
 [kiwiprobe]: https://www.kiwi-electronics.com/en/high-temp-waterproof-ds18b20-digital-temperature-sensor-plus-resistor-1431
 [a9d]: https://www.elektroimportoren.no/docs/lib/1600903-Produktblad-3.pdf
+[k1no]: https://no.rs-online.com/web/p/contactors/7892708
+[rtk]: https://www.onninen.no/en/gylling-rtk-424024l-komp-rele-m-sokkel-24vdc-8a/p/GDG935
 [sul]: https://www.tme.eu/en/details/sul942460/one-phase-solid-state-relays/celduc/
 [sulds]: https://docs.rs-online.com/5fed/0900766b814a8e16.pdf
 [berryhat]: https://www.berrybase.de/en/prototyping-hat-for-raspberry-pi

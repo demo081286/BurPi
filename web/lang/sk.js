@@ -62,6 +62,8 @@ export default {
   brewer_pin_help: "Číslo BCM, 2–27. GPIO2–3 používa I2C, GPIO4 1-wire, GPIO7–11 SPI.",
   brewer_add_heater: "Pridať teleso", brewer_add_pump: "Pridať čerpadlo",
   brewer_active_low: "Relé spínajú pri výstupe LOW (modul active-low)",
+  brewer_contactor: "Hlavný stýkač K1, pin GPIO",
+  brewer_contactor_help: "Nechajte prázdne, ak BurPi stýkač neovláda. Je zopnutý len vtedy, keď BurPi ohrieva alebo čerpá.",
   brewer_pump_on: "Chod čerpadla (s)", brewer_pump_off: "Pauza čerpadla (s)",
   brewer_pump_help: "Pauzy čerpadla počas prestávok nechajú vrstvu sladu usadiť sa. 0 = čerpadlá bežia stále.",
   brewer_limits: "Limity", brewer_max_temp: "Max. teplota ({u})", brewer_boil_detect: "Var rozpoznaný pri ({u})",

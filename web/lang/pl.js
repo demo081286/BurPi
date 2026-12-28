@@ -62,6 +62,8 @@ export default {
   brewer_pin_help: "Numer BCM, 2–27. GPIO2–3 zajmuje I2C, GPIO4 1-wire, GPIO7–11 SPI.",
   brewer_add_heater: "Dodaj grzałkę", brewer_add_pump: "Dodaj pompę",
   brewer_active_low: "Przekaźniki załączają się stanem LOW (moduł active-low)",
+  brewer_contactor: "Stycznik główny K1, pin GPIO",
+  brewer_contactor_help: "Zostaw puste, jeśli BurPi nie steruje stycznikiem. Jest załączony tylko wtedy, gdy BurPi grzeje lub pompuje.",
   brewer_pump_on: "Praca pompy (s)", brewer_pump_off: "Przerwa pompy (s)",
   brewer_pump_help: "Przerwy pompy podczas przerw zacierania pozwalają złożu słodu osiąść. 0 = pompy pracują cały czas.",
   brewer_limits: "Limity", brewer_max_temp: "Maks. temperatura ({u})", brewer_boil_detect: "Wrzenie wykrywane przy ({u})",

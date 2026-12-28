@@ -154,9 +154,9 @@ def test_safeoff_covers_chosen_brewer(tmp_path):
     (tmp_path / "brewer.json").write_text(json.dumps({"brewer": bid, "simulate": False}))
     actors = actors_to_turn_off(str(SITE), str(tmp_path))
     pins = {a["pin"]: a.get("active_high", True) for a in actors}
-    assert set(pins) == {5, 22, 17, 27, 23}
+    assert set(pins) == {5, 22, 17, 27, 23, 24}
     assert pins[22] is False  # the chosen brewer's polarity wins for a shared pin
-    assert {a["pin"] for a in actors_to_turn_off(str(SITE), None)} == {17, 27, 22, 23}
+    assert {a["pin"] for a in actors_to_turn_off(str(SITE), None)} == {17, 27, 22, 23, 24}
 
 
 def test_http_brewers(tmp_path):

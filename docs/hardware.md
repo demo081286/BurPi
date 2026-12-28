@@ -65,6 +65,7 @@ used for the display and the simulator; control works on percentages either way.
 | Element 2 | GPIO27 (pin 13) | SSR 2 input + |
 | Pump 1 | GPIO22 (pin 15) | Relay/SSR input |
 | Pump 2 | GPIO23 (pin 16) | Relay/SSR input |
+| Main contactor K1 | GPIO24 (pin 18) | Driver chip, never directly: see [the control box](hardware-installation.md#pi-connections) |
 | MAX31865 VIN | 3.3 V (pin 1) | |
 | MAX31865 GND | GND (pin 6) | |
 | MAX31865 CLK | GPIO11 / SCLK (pin 23) | |
@@ -105,6 +106,9 @@ For budget all-in-one brewers, follow the [retrofit guide](retrofit.md) and star
   or the temperature passes `max_temp_c`.
 - If the heaters run at ≥80 % for 10 minutes without at least 1 °C rise (below boiling), they are
   locked: typical of dry firing, a broken element, a sensor out of the liquid or a tripped breaker.
+- With an actor of `kind = "contactor"`, the main contactor is closed only while BurPi heats, holds a
+  temperature or runs a pump. It opens on every lock. Wire it
+  [after the safety chain](hardware-installation.md#safety-chain-24-v-dc), never instead of it.
 - Locks stay until the brewer presses **Acknowledge** and the cause is gone.
 - After a restart, a running brew comes back **paused** with everything off.
 - The control loop pings the systemd watchdog. If it hangs, systemd restarts BurPi, and

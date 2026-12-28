@@ -129,7 +129,7 @@ def validate_spec(spec: dict) -> dict:
     used: dict[int, str] = {}
 
     def outputs(key: str, label: str, limit: int, heater: bool) -> list[dict]:
-        items = spec.get(key) or []
+        items = [{"name": label, "pin": spec["contactor_pin"]}] if key == "contactor" else spec.get(key) or []
         if not isinstance(items, list) or len(items) > limit:
             raise BrewerError(f"At most {limit} {key}")
         clean = []
@@ -152,6 +152,12 @@ def validate_spec(spec: dict) -> dict:
         raise BrewerError("A brewer needs at least one heating element")
     pumps = outputs("pumps", "Pump", MAX_PUMPS, False)
 
+    contactor_pin = spec.get("contactor_pin")
+    if contactor_pin in (None, "", 0):
+        contactor_pin = None
+    else:
+        contactor_pin = outputs("contactor", "Main contactor", 1, False)[0]["pin"]
+
     max_temp = _num(spec, "max_temp_c", 105, 50, 110, "Max temperature")
     boil = _num(spec, "boil_detect_c", 98.5, 85, 100, "Boil detection")
     if boil >= max_temp:
@@ -168,6 +174,7 @@ def validate_spec(spec: dict) -> dict:
         "sensor": clean_sensor,
         "heaters": heaters,
         "pumps": pumps,
+        "contactor_pin": contactor_pin,
         "active_high": bool(spec.get("active_high", True)),
         "max_temp_c": max_temp,
         "boil_detect_c": boil,
@@ -193,6 +200,9 @@ def spec_to_profile(spec: dict) -> dict:
     for i, p in enumerate(spec["pumps"], 1):
         actors.append({"id": f"pump_{i}", "name": p["name"], "kind": "pump", "driver": "gpio",
                        "pin": p["pin"], "active_high": spec["active_high"]})
+    if spec.get("contactor_pin"):
+        actors.append({"id": "contactor", "name": "Main contactor", "kind": "contactor", "driver": "gpio",
+                       "pin": spec["contactor_pin"], "active_high": spec["active_high"]})
     kettle = {"id": "main", "name": spec["name"], "sensor": "kettle_temp",
               "heaters": [a["id"] for a in actors if a["kind"] == "heater"],
               "pumps": [a["id"] for a in actors if a["kind"] == "pump"],
@@ -226,6 +236,7 @@ def profile_to_spec(cfg: dict) -> dict | None:
         "sensor": sensor,
         "heaters": [{"name": h.get("name", h["id"]), "pin": h["pin"], "watts": h.get("watts", 0)} for h in heaters],
         "pumps": [{"name": actors[p].get("name", p), "pin": actors[p]["pin"]} for p in k.get("pumps", [])],
+        "contactor_pin": next((a["pin"] for a in actors.values() if a.get("kind") == "contactor"), None),
         "active_high": all(a.get("active_high", True) for a in actors.values()),
         "max_temp_c": k.get("max_temp_c", 105),
         "boil_detect_c": k.get("boil_detect_c", 98.5),
