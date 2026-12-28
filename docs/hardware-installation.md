@@ -233,7 +233,7 @@ them together. Let the electrician approve the list before you order.
 
 | Part | Buy | Qty | Notes |
 |---|---|---|---|
-| **SSR for the elements** | [Carlo Gavazzi RGC1A60D32KKE](https://ie.rs-online.com/web/p/solid-state-relays/2010830), RS 201-0830 | 1 per element | Zero-cross, [30 A at 40 °C][rgc], built-in heat sink |
+| **SSR for the elements** | [Carlo Gavazzi RGC1A60D32KKE](https://ie.rs-online.com/web/p/solid-state-relays/2010830), RS 201-0830 | 1 per element | Zero-cross, [30 A at 40 °C][rgc], built-in heat sink. [A cheaper one](#why-these-switching-parts) has a catch |
 | **Relay for the pump** | [Finder 38.51.7.024.0050](https://ie.rs-online.com/web/p/electromechanical-interface-relays/3864419), RS 386-4419 | 1 per pump | Mechanical 6 A relay with 24 V DC coil. Use the normally open contact |
 | **Contactor K1**, 2 normally open (NO) contacts, 24 V coil | [Finder 22.32.0.024.4320](https://ie.rs-online.com/web/p/contactors/7892708), RS 789-2708 | 1 | 25 A per pole (AC-1), [3 mm contact gap][f22] |
 | Auxiliary contact for K1 | [Finder 022.33](https://ie.rs-online.com/web/p/auxiliary-contacts/7761563), RS 776-1563 | 1 | 2 NO. Holds K1 in after Start |
@@ -350,6 +350,18 @@ breaker has to trip before the SSR is destroyed. Carlo Gavazzi's [coordination t
 RGC..32 with an ABB S201-B16 breaker (2.5 mm² wire, at least 3 m from breaker to load and back). For
 the RGC..25, the largest B-curve breaker listed is 13 A. The table covers those MCBs, not the RCBO
 above, so the electrician should confirm the final pair.
+
+**A cheaper SSR, with a catch.** The [celduc SUL942460][sul] (RS 917-4844) has the heat sink built in,
+fits a DIN rail, switches at zero crossing and takes 3.5–32 V DC. It was clearly cheaper than the
+RGC1A60D32KKE when we checked. It carries [20 A at 40 °C][sulds], and no single element in this guide
+except a one-coil 3200 W Braumeister uses more than 8.7 A.
+
+The catch is short circuits. Its I²t rating is only 340–600 A²s, and [its datasheet][sulds] says a relay
+needs more than 5000 A²s to be protected by a circuit breaker. The RCBO alone will therefore not save
+it: a short circuit can destroy it, and it may then stay switched on. The datasheet names a fast
+semiconductor fuse (Ferraz gRC 25 A, 14 × 51 mm) for each relay. Use this SSR only if the electrician
+approves it and decides on the fuse. After any short circuit or RCBO trip, test that every SSR still
+switches off before you brew. K1, the thermal cut-out and the emergency stop are needed as before.
 
 **Why a mechanical relay for the pump?** The pumps use 6–27 W, only 0.03–0.12 A. The SSR above needs
 [at least 0.5 A][rgc] to work properly, and leaks a little when off.
@@ -645,6 +657,8 @@ Then please [share your machine](retrofit.md#5-share-your-machine): what you mea
 [kiwipsu]: https://www.kiwi-electronics.com/en/brand-raspberry-pi/raspberry-pi-4-usb-c-power-supply-black-eu-4270
 [kiwiprobe]: https://www.kiwi-electronics.com/en/high-temp-waterproof-ds18b20-digital-temperature-sensor-plus-resistor-1431
 [a9d]: https://www.elektroimportoren.no/docs/lib/1600903-Produktblad-3.pdf
+[sul]: https://www.tme.eu/en/details/sul942460/one-phase-solid-state-relays/celduc/
+[sulds]: https://docs.rs-online.com/5fed/0900766b814a8e16.pdf
 [berryhat]: https://www.berrybase.de/en/prototyping-hat-for-raspberry-pi
 [kiwi5case]: https://www.kiwi-electronics.com/en/din-rail-enclosure-for-rpi-5-19936
 [kiwipi5]: https://www.kiwi-electronics.com/en/raspberry-pi-5-4gb-11579
