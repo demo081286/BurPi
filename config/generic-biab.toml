@@ -49,6 +49,14 @@ kind = "pump"
 driver = "gpio"
 pin = 22
 
+# Only if BurPi controls the main contactor (docs/hardware-installation.md):
+# [[actors]]
+# id = "contactor"
+# name = "Main contactor"
+# kind = "contactor"     # closed only while BurPi heats or pumps; opens on a safety fault
+# driver = "gpio"
+# pin = 24
+
 [[kettles]]
 id = "main"
 name = "Kettle"

@@ -26,6 +26,8 @@ def _validate(cfg: dict) -> None:
     actors = {a["id"]: a for a in cfg["actors"]}
     if len(sensor_ids) != len(cfg["sensors"]) or len(actors) != len(cfg["actors"]):
         raise ValueError("Sensor and actor ids must be unique")
+    if sum(a.get("kind") == "contactor" for a in actors.values()) > 1:
+        raise ValueError("The profile can have only one actor of kind 'contactor'")
     if not cfg["kettles"]:
         raise ValueError("The profile needs at least one [[kettles]] entry")
     for k in cfg["kettles"]:
@@ -37,6 +39,8 @@ def _validate(cfg: dict) -> None:
         for p in k.get("pumps", []):
             if p not in actors:
                 raise ValueError(f"Kettle '{k['id']}': unknown pump '{p}'")
+            if actors[p].get("kind") == "contactor":
+                raise ValueError(f"Kettle '{k['id']}': the contactor '{p}' can't be a pump")
 
 
 class Settings:

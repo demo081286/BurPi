@@ -62,6 +62,8 @@ export default {
   brewer_pin_help: "Número BCM, 2–27. GPIO2–3 los usa I2C, GPIO4 el 1-wire y GPIO7–11 el SPI.",
   brewer_add_heater: "Añadir resistencia", brewer_add_pump: "Añadir bomba",
   brewer_active_low: "Los relés se activan con salida LOW (módulo active-low)",
+  brewer_contactor: "Contactor principal K1, pin GPIO",
+  brewer_contactor_help: "Déjalo vacío si BurPi no controla el contactor. Solo está cerrado mientras BurPi calienta o bombea.",
   brewer_pump_on: "Bomba en marcha (s)", brewer_pump_off: "Pausa de bomba (s)",
   brewer_pump_help: "Las pausas de bomba durante los escalones dejan que el lecho de grano se asiente. 0 = las bombas funcionan siempre.",
   brewer_limits: "Límites", brewer_max_temp: "Temperatura máxima ({u})", brewer_boil_detect: "Hervor detectado a ({u})",

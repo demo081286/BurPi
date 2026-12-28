@@ -62,6 +62,8 @@ export default {
   brewer_pin_help: "BCM-Nummer, 2–27. GPIO2–3 werden von I2C, GPIO4 von 1-Wire und GPIO7–11 von SPI belegt.",
   brewer_add_heater: "Heizelement hinzufügen", brewer_add_pump: "Pumpe hinzufügen",
   brewer_active_low: "Relais schalten bei LOW-Ausgang (Active-Low-Modul)",
+  brewer_contactor: "Hauptschütz K1, GPIO-Pin",
+  brewer_contactor_help: "Leer lassen, wenn BurPi das Schütz nicht steuert. Es ist nur angezogen, während BurPi heizt oder pumpt.",
   brewer_pump_on: "Pumpe läuft (s)", brewer_pump_off: "Pumpenpause (s)",
   brewer_pump_help: "Pumpenpausen während der Rasten lassen den Treberkuchen sich setzen. 0 = Pumpen laufen durchgehend.",
   brewer_limits: "Grenzwerte", brewer_max_temp: "Höchsttemperatur ({u})", brewer_boil_detect: "Kochen erkannt bei ({u})",

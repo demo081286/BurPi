@@ -62,6 +62,8 @@ export default {
   brewer_pin_help: "Numéro BCM, 2–27. GPIO2–3 sont pris par l'I2C, GPIO4 par le 1-wire, GPIO7–11 par le SPI.",
   brewer_add_heater: "Ajouter une résistance", brewer_add_pump: "Ajouter une pompe",
   brewer_active_low: "Les relais s'activent sur une sortie LOW (module active-low)",
+  brewer_contactor: "Contacteur principal K1, broche GPIO",
+  brewer_contactor_help: "Laissez vide si BurPi ne commande pas le contacteur. Il n'est fermé que lorsque BurPi chauffe ou pompe.",
   brewer_pump_on: "Marche pompe (s)", brewer_pump_off: "Pause pompe (s)",
   brewer_pump_help: "Les pauses de pompe pendant les paliers laissent le lit de drêches se tasser. 0 = les pompes tournent en continu.",
   brewer_limits: "Limites", brewer_max_temp: "Température max ({u})", brewer_boil_detect: "Ébullition détectée à ({u})",

@@ -42,6 +42,7 @@ class Kettle:
         self.temp: float | None = None
         self.output = 0.0
         self.locked = False  # set by the safety layer
+        self.power_ready = True  # False while the main contactor is open
         self.autotune: RelayAutotune | None = None  # the running or last finished autotune
         self._cycle_t = 0.0
         self._pump_rest = False
@@ -96,6 +97,12 @@ class Kettle:
     def total_watts(self) -> float:
         return sum(h.watts for h in self.heaters)
 
+    def needs_mains(self) -> bool:
+        """Heating (also while it only holds a temperature) or pumping: the main contactor must be closed."""
+        if self.mode in ("auto", "autotune") or (self.mode == "power" and self.manual_power > 0):
+            return True
+        return self.pumps_wanted or any(p.is_on for p in self.pumps)
+
     # --- control loop ---------------------------------------------------
     def read(self) -> float | None:
         self.temp = self.sensor.read()
@@ -104,7 +111,9 @@ class Kettle:
     def control(self, dt: float) -> None:
         out = 0.0
         if not self.locked and self.temp is not None:
-            if self.mode == "auto" and self.target is not None:
+            if not self.power_ready:
+                pass  # elements stay off until the main contactor has closed
+            elif self.mode == "auto" and self.target is not None:
                 out = self.pid.update(self.target, self.temp, dt)
             elif self.mode == "power":
                 out = self.manual_power

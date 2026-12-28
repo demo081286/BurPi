@@ -62,6 +62,8 @@ export default {
   brewer_pin_help: "BCM-nummer, 2–27. GPIO2–3 används av I2C, GPIO4 av 1-wire, GPIO7–11 av SPI.",
   brewer_add_heater: "Lägg till element", brewer_add_pump: "Lägg till pump",
   brewer_active_low: "Reläerna slår till vid LOW-utgång (active-low-modul)",
+  brewer_contactor: "Huvudkontaktor K1, GPIO-stift",
+  brewer_contactor_help: "Lämna tomt om BurPi inte styr kontaktorn. Den är sluten bara medan BurPi värmer eller pumpar.",
   brewer_pump_on: "Pumpen går (s)", brewer_pump_off: "Pumppaus (s)",
   brewer_pump_help: "Pumppauser under rasterna låter maltbädden sätta sig. 0 = pumparna går hela tiden.",
   brewer_limits: "Gränser", brewer_max_temp: "Maxtemperatur ({u})", brewer_boil_detect: "Kokning upptäcks vid ({u})",

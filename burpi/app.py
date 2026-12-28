@@ -22,6 +22,7 @@ from .brewfather.service import BrewfatherService
 from .license import LicenseManager
 from .config import Settings
 from .control.autotune import AutotuneError
+from .control.contactor import MainContactor
 from .control.kettle import Kettle
 from .hal import build_hardware
 from .network import NetworkService
@@ -90,6 +91,7 @@ class Brewery:
         self.seq = 0
 
         self.hw = build_hardware(config, simulate)
+        self.contactor = MainContactor(self.hw.contactor)
         self.kettles: dict[str, Kettle] = {}
         for kc in config["kettles"]:
             k = Kettle(kc, self.hw.sensors[kc["sensor"]],
@@ -217,6 +219,7 @@ class Brewery:
                     for k in self.kettles.values():
                         for h in k.heaters:
                             h.set_power(0)
+                    self.contactor.open()
                     self._emit("fault", code="controller_error", kettle="")
                 self.seq += 1
                 self.changed.notify_all()
@@ -239,7 +242,11 @@ class Brewery:
             self.safety.check(k, dt)
         if self.session and self.session.state == "running":
             self.session.tick(dt, self.kettles[self.session.kettle_id])
+        # A locked kettle opens the contactor for everything: the fault may be an SSR stuck on.
+        self.contactor.update(any(k.needs_mains() for k in self.kettles.values())
+                              and not any(k.locked for k in self.kettles.values()), dt)
         for k in self.kettles.values():
+            k.power_ready = self.contactor.ready
             was_hot = k.pumps_hot
             k.control(dt)
             if k.pumps_hot and not was_hot and k.pumps_wanted:
@@ -364,6 +371,8 @@ class Brewery:
             "switches": [{"id": s.id, "name": s.name, "kind": s.kind, "on": s.is_on,
                           "kettle_pump": s.id in kettle_pumps}
                          for s in self.hw.switches.values()],
+            "contactor": ({"id": self.hw.contactor.id, "name": self.hw.contactor.name,
+                           "on": self.hw.contactor.is_on} if self.hw.contactor else None),
             "sensors": [{"id": s.id, "name": s.name, "driver": type(s).__name__}
                         for s in self.hw.sensors.values()],
             "session": (self.session.snapshot(self.kettles.get(self.session.kettle_id))
@@ -470,6 +479,7 @@ class Brewery:
                 self.session.stop(self.kettles[self.session.kettle_id])
             for k in self.kettles.values():
                 k.all_off()
+            self.contactor.open()
             for s in self.hw.switches.values():
                 s.set(False)
             self._emit("emergency_stop")
@@ -669,7 +679,9 @@ class Brewery:
         with self.lock:
             if self.session and self.session.active:
                 raise CommandError("Finish or stop the brew before updating")
-            if any(k.output > 0 or k.mode == "autotune" for k in self.kettles.values()):
+            # A kettle that waits for the main contactor to close is about to heat.
+            if any(k.output > 0 or k.mode == "autotune" or (k.mode != "off" and not k.power_ready)
+                   for k in self.kettles.values()):
                 raise CommandError("Switch the heaters off before updating")
         try:
             self.updater.request_install(tag)

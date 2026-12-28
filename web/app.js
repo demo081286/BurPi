@@ -1152,7 +1152,7 @@ async function deleteBrewer(b) {
 
 const newBrewer = () => ({
   name: "", volume_l: 30, sensor: { driver: "ds18b20", address: "", offset_c: 0 },
-  heaters: [{ name: t("heater"), pin: 17, watts: 2000 }], pumps: [{ name: t("pump"), pin: 22 }], active_high: true,
+  heaters: [{ name: t("heater"), pin: 17, watts: 2000 }], pumps: [{ name: t("pump"), pin: 22 }], contactor_pin: null, active_high: true,
   max_temp_c: 105, boil_detect_c: 98.5, pump_max_c: 90, pid: { kp: 25, ki: 0.04, kd: 0, ramp_band: 3 }, pump_cycle: { on_s: 0, off_s: 0 },
 });
 let bdraft = null, bdraftId = null;
@@ -1225,6 +1225,8 @@ function renderBrewerEditor() {
         ...outRows(d.pumps, false),
         d.pumps.length < 4 ? el("button", { class: "btn btn-ghost btn-sm", onclick: () => { d.pumps.push({ name: `${t("pump")} ${d.pumps.length + 1}`, pin: "" }); renderBrewerEditor(); } }, `+ ${t("brewer_add_pump")}`) : null,
         el("label", { class: "check" }, activeLow, t("brewer_active_low")),
+        el("div", { class: "estep-grid" }, field(t("brewer_contactor"), bind(d, "contactor_pin", { inputmode: "numeric" }, numCast), "wide")),
+        el("p", { class: "muted small" }, t("brewer_contactor_help")),
         el("p", { class: "muted small" }, t("brewer_pump_help")),
         el("div", { class: "estep-grid" },
           field(t("brewer_pump_on"), bind(d.pump_cycle, "on_s", { inputmode: "numeric" }, numCast)),
@@ -1290,7 +1292,7 @@ function renderSettings(snap) {
       el("dt", {}, t("machine")), el("dd", {}, `${snap.name}${snap.simulate ? ` · ${t("simulator")}` : ""}`),
       ...snap.kettles.flatMap((kt) => [el("dt", {}, kt.name), el("dd", {}, `${num(kt.total_watts, 0)} W · ${kt.heaters.length}× ${t("heater")} · ${kt.pumps.length}× ${t("pumps").toLowerCase()}`)]),
       el("dt", {}, t("sensors")), el("dd", {}, snap.sensors.map((s) => `${s.name} (${s.driver})`).join(", ")),
-      el("dt", {}, t("outputs")), el("dd", {}, [...k.heaters.map((h) => h.name), ...snap.switches.map((s) => s.name)].join(", "))));
+      el("dt", {}, t("outputs")), el("dd", {}, [...k.heaters.map((h) => h.name), ...snap.switches.map((s) => s.name), ...(snap.contactor ? [snap.contactor.name] : [])].join(", "))));
     const form = $("#pid-form");
     form.replaceChildren(...snap.kettles.map((kt) => {
       const g = { ...kt.pid };

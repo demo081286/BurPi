@@ -69,6 +69,13 @@ kind = "pump"
 driver = "gpio"          # mechanical relay through a ULN2803A driver
 pin = 22
 
+[[actors]]
+id = "contactor"
+name = "Main contactor"
+kind = "contactor"       # closed only while BurPi heats or pumps; opens on a safety fault
+driver = "gpio"          # K1 coil through a ULN2803A driver, after the safety chain
+pin = 24
+
 # --- Kettles -----------------------------------------------------------------
 
 [[kettles]]

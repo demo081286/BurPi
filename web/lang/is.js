@@ -62,6 +62,8 @@ export default {
   brewer_pin_help: "BCM-númer, 2–27. GPIO2–3 eru notaðir af I2C, GPIO4 af 1-wire, GPIO7–11 af SPI.",
   brewer_add_heater: "Bæta við elementi", brewer_add_pump: "Bæta við dælu",
   brewer_active_low: "Liðar kveikja við LOW-úttak (active-low eining)",
+  brewer_contactor: "Aðalsnertir K1, GPIO-pinni",
+  brewer_contactor_help: "Hafðu reitinn auðan ef BurPi stýrir ekki snertinum. Hann er aðeins lokaður þegar BurPi hitar eða dælir.",
   brewer_pump_on: "Dæla í gangi (s)", brewer_pump_off: "Hlé á dælu (s)",
   brewer_pump_help: "Hlé á dælu í hvíldum leyfa kornbeðnum að setjast. 0 = dælur ganga stöðugt.",
   brewer_limits: "Mörk", brewer_max_temp: "Hámarkshiti ({u})", brewer_boil_detect: "Suða greind við ({u})",

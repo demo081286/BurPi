@@ -75,6 +75,14 @@ kind = "pump"
 driver = "gpio"          # relay or SSR for a 230 V pump, MOSFET module for a 12 V pump
 pin = 22
 
+# Only if BurPi controls the main contactor (docs/hardware-installation.md):
+# [[actors]]
+# id = "contactor"
+# name = "Main contactor"
+# kind = "contactor"     # closed only while BurPi heats or pumps; opens on a safety fault
+# driver = "gpio"
+# pin = 24
+
 # --- Kettles -----------------------------------------------------------------
 
 [[kettles]]
