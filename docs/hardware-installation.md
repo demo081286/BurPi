@@ -187,7 +187,8 @@ MAX31865, in [hardware.md](hardware.md#wiring-the-pi-bcm-pin-numbers-matching-co
 
 ## Shopping list
 
-**The control box is the same for every machine in this guide.** Buy everything under
+**The control box is the same for every machine in this guide.** In Norway, start with the
+[Elektroimportøren list](#norway-parts-from-elektroimportøren). Buy everything under
 [the control box](#the-control-box-same-for-every-machine), then the few parts that
 [depend on the machine](#parts-that-depend-on-the-machine).
 
@@ -216,7 +217,7 @@ them together. Let the electrician approve the list before you order.
 | Part | Buy | Qty | Notes |
 |---|---|---|---|
 | **RCBO**, 2-pole, 16 A, 30 mA, **type A** | [ABB DS201 M B16 A30](https://ie.rs-online.com/web/p/rcbos/2016959), RS 201-6959 | 1 | Fault current and overload in one unit |
-| The same for IT/TT supplies | [ABB DS202C B16 A30](https://ie.rs-online.com/web/p/rcbos/7673810), RS 767-3810 | instead of the one above | Two protected poles: have the electrician confirm. Link not checked on the Irish shop. RS is phasing out similar models. [Elektrika][ds202] in Latvia also lists it |
+| The same for IT/TT supplies | [ABB DS202C B16 A30](https://ie.rs-online.com/web/p/rcbos/7673810), RS 767-3810 | instead of the one above | Two protected poles: have the electrician confirm. Discontinued at RS in Norway. [Elektrika][ds202] in Latvia lists it. Schneider A9D37216 is an alternative: see [Norway](#norway-parts-from-elektroimportøren) |
 | **Power distribution block**, 4 bars, 100 A | [Schneider LGY410028](https://ie.rs-online.com/web/p/distribution-blocks/2118763), RS 211-8763 | 1 | 7 connections on each bar. See [how to use the bars](#how-to-use-the-distribution-block) |
 | **Earth terminals** | [Phoenix Contact UT 2,5-PE](https://ie.rs-online.com/web/p/din-rail-terminal-blocks/6273743), RS 627-3743 | 1 per earth wire pair | Join through the DIN rail, which must be earthed. Up to 4 mm² |
 | Terminals for the 24 V side | [Phoenix Contact UT 2,5](https://ie.rs-online.com/web/p/din-rail-terminal-blocks/6273737), RS 627-3737 | about 10 | Up to 4 mm² |
@@ -283,6 +284,56 @@ the wires suit the holes, since the larger ones are made for thicker wire.
 | Cheaper DS18B20 probe | [DFRobot DFR0198](https://ie.rs-online.com/web/p/sensor-development-tools/2049893), RS 204-9893 | instead of the one above | Its PVC cable should stay below 100 °C, so don't use it where the cable can touch a boiling kettle |
 | ADC board, only for a stock NTC sensor | [DFRobot DFR0553](https://ie.rs-online.com/web/p/analogue-development-tools/2163761), RS 216-3761 | 1 | ADS1115. Power it from 3.3 V, see [sensors.md](sensors.md#ntc-thermistor-wiring-ads1115) |
 | Element cable, 3 × 2.5 mm² with earth, 180 °C (BrewZilla, Beer Brew) | [Lapp ÖLFLEX HEAT 180 SiHF 3G2.5][tme] (TME), or [50 m reel](https://ie.rs-online.com/web/p/power-cable/7142325), RS 714-2325 | as needed | Silicone, for the hot area under the kettle. It is soft, so protect it from sharp edges |
+
+### Norway: parts from Elektroimportøren
+
+[Elektroimportøren](https://www.elektroimportoren.no/) sells most of the electrical parts for the control box. The number after each
+link is its article number. We checked each product page in December 2026, but **stock changes**.
+
+> The shop states that equipment meant for a fixed electrical installation may only be installed by a
+> registered electrical company. Let your electrician approve the list, or order it for you.
+
+| Part | Buy | Qty | Notes |
+|---|---|---|---|
+| **RCBO**, 2-pole, 16 A, 30 mA, type A | [Schneider iC60 RCBO, B curve](https://www.elektroimportoren.no/schneider-jordfeilautomat-ic60-2p-16a-30ma-b-10ka/1600903/Product.html), 1600903 | 1 | Schneider A9D37216. [Both poles are protected][a9d], which IT and TT supplies need |
+| **Power distribution** | [Cenika distribution terminal 2x25-2x16, grey](https://www.elektroimportoren.no/distribusjonsklemme-al-cu-2x25-2x16-graa/1201215/Product.html), 1201215 | 4 (6 with two pumps) | 4 connections each. Replaces the distribution block: see below |
+| **Pump relay**, 24 V DC | [RTK 424024L with socket](https://www.elektroimportoren.no/komplett-rele-med-sokkel-24vdc-8a-rtk-424024l/4386484/Product.html), 4386484 | 1 per pump | 8 A, changeover contacts. Use the normally open pair |
+| **Emergency stop** | [ABB CE4T-10R-02](https://www.elektroimportoren.no/noedstopp-roed-40mm-vri-retur-ce4t-10r-02/4372717/Product.html), 4372717 | 1 | 2 NC contacts, twist to release. Use one of them |
+| Start button | [ABB CP1-10G-11, green](https://www.elektroimportoren.no/trykknapp-impuls-groenn-cp1-10g11-komplett-abb/4372678/Product.html), 4372678 | 1 | 1 NO and 1 NC contact. Use the NO one |
+| Socket for the Pi supply, for DIN rail | [Cenika Schuko, single](https://www.elektroimportoren.no/schukostikk-dinmontert-enkel/1615673/Product.html), 1615673 | 1 | Connect it before K1 |
+| **DIN rail**, 35 mm | [EFA TS 35, 2 m](https://www.elektroimportoren.no/din-montasjeskinne-ts-35-hullet-2m/1272751/Product.html), 1272751 | 1 | Cut to length |
+| Terminals for the 24 V side | [EFA WK 2,5/U](https://www.elektroimportoren.no/rekkeklemme-wk-2-5-u-vo/1264600/Product.html), 1264600 | about 10 | 2.5 mm² |
+| **Earth terminals** | [EFA WK 4 SL/U](https://www.elektroimportoren.no/wk-4-sl-u-jordklemme-vo/1264642/Product.html), 1264642 | 1 per earth wire pair | 4 mm². The shop is selling off the last ones. If it's gone, use [WK 6 SL/U](https://www.elektroimportoren.no/wk-6-sl-u-jordklemme-vo/1264643/Product.html), 1264643 |
+| End plates and end stops | [AP 2,5-4](https://www.elektroimportoren.no/ap-2-5-4-endeplate-vo/1264611/Product.html), 1264611, and [9708/2S35](https://www.elektroimportoren.no/endestopper-9708-2s35/1264672/Product.html), 1264672 | as needed | The end plate fits the WK terminals |
+| Cable gland M20, 6–12 mm | [Schlemmer-Tec M20](https://www.elektroimportoren.no/nippel-m20-schlemmer-tec-6-12-lys-graa/1254712/Product.html), 1254712 | 1 per cable | IP68. Check whether you need a locknut too |
+| Cable gland M25, 9–18 mm | [Schlemmer-Tec M25](https://www.elektroimportoren.no/nippel-m25-schlemmer-tec-9-18-lys-graa/1254718/Product.html), 1254718 | for thicker cable | Measure the cable first |
+| Supply cable, 3 × 2.5 mm² with earth | [Namron H07RN-F 3G2,5, 10 m](https://www.elektroimportoren.no/namron-gummikabel-h07rn-f-3g2-5-bunt-10-m/59335/Product.html), 59335 | 1 |  |
+| Mains plug, blue CEE, 16 A | [Namron 216-6](https://www.elektroimportoren.no/namron-stoepsel-16a-2p-j-230v-6h-ip44-216-6/1504900/Product.html), 1504900 | 1 | 230 V, 2P+E, IP44 |
+| Matching wall socket | [Namron 216-6, surface mounted](https://www.elektroimportoren.no/namron-stikkontakt-utvendig-16a-2pol-j-230v-6h-ip44-216-6/1504904/Product.html), 1504904 | 1 | The electrician must fit it |
+| Wire inside the box, 2.5 mm² | [Namron RK, brown](https://www.elektroimportoren.no/namron-rk-750v-2-5-brun-snelle/1040525/Product.html), 1040525; [blue](https://www.elektroimportoren.no/namron-rk-750v-2-5-blaa-snelle/1040519/Product.html), 1040519; [green/yellow](https://www.elektroimportoren.no/namron-rk-750v-2-5-gul-groenn-snelle/1040527/Product.html), 1040527 | as needed | 100 m reels. The electrician probably has this |
+| Wire for the 24 V side, 0.75 mm² | [RK 0,75, blue](https://www.elektroimportoren.no/rk-500v-0-75-blaa-r-100-/1056768/Product.html), 1056768 | as needed | 100 m |
+| Ferrules | [2.5 mm²](https://www.elektroimportoren.no/isolert-endehylse-2-5mm2-8-blaa/2042947/Product.html), 2042947; [0.75 mm²](https://www.elektroimportoren.no/isolert-endehylse-0-75mm2-8-hvit/2042937/Product.html), 2042937 | 1 pack of each | Packs of 100 |
+
+**Using the distribution terminals.** Fit one for each bar in
+[the distribution block table](#how-to-use-the-distribution-block), and label them the same way. With
+two pumps, add a second terminal to bar 3 and one to bar 4, each joined to the first with a 2.5 mm²
+wire. Use ferrules on stranded wire.
+
+#### What to buy elsewhere
+
+We didn't find a suitable version of these at Elektroimportøren. Use the links in
+[the main list](#the-control-box-same-for-every-machine), or search for the RS number at
+`no.rs-online.com`:
+
+| Part | RS no. | Why not from Elektroimportøren |
+|---|---|---|
+| **SSR for the elements** | 201-0830 | No SSRs found in the shop |
+| **Contactor K1** and its auxiliary contact | 789-2708, 776-1563 | It has a 25 A ABB contactor with a 24 V coil ([ESB25-22N-01](https://www.elektroimportoren.no/modulaer-kontaktor-esb25-22n-01-24v-ac-dc-abb/4190257/Product.html)), but we didn't find the auxiliary contact block that must go with it (ABB EH04-20N) |
+| **Thermal cut-out**, 120 °C, manual reset | 222-8261 | None found |
+| 24 V DC supply | 145-7862 | It has [one for DIN rail](https://www.elektroimportoren.no/dc-stroemforsyning-liker-60w-90-265-24-vdc-smps/6644288/Product.html), 60 W, which is far larger and more expensive than needed |
+| Control box, steel | 775-5808 | Its plastic boxes are shallower, and plastic holds on to the heat from the SSRs |
+| Pi, its supply and housing, driver chip and board | see the main list | Not sold there |
+| Sensor, Hirschmann sockets | see the main list | Not sold there |
 
 ### Why these switching parts
 
@@ -581,6 +632,7 @@ Then please [share your machine](retrofit.md#5-share-your-machine): what you mea
 [tme]: https://www.tme.eu/en/details/heat180sihf-3g2.5/silicone-cables-multicore/lapp/0046020/
 [kiwipsu]: https://www.kiwi-electronics.com/en/brand-raspberry-pi/raspberry-pi-4-usb-c-power-supply-black-eu-4270
 [kiwiprobe]: https://www.kiwi-electronics.com/en/high-temp-waterproof-ds18b20-digital-temperature-sensor-plus-resistor-1431
+[a9d]: https://www.elektroimportoren.no/docs/lib/1600903-Produktblad-3.pdf
 [berryhat]: https://www.berrybase.de/en/prototyping-hat-for-raspberry-pi
 [kiwi5case]: https://www.kiwi-electronics.com/en/din-rail-enclosure-for-rpi-5-19936
 [kiwipi5]: https://www.kiwi-electronics.com/en/raspberry-pi-5-4gb-11579
